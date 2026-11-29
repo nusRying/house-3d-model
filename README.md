@@ -6,7 +6,7 @@ An interactive, walkable 3D model of a modern two-storey house. It runs in the b
 
 - **Ground floor** follows the architectural floor plan (34'-7½" × 65' plot, 1 unit = 1 ft).
 - **Facade and finishes** are modelled on the built house: beige limestone cladding, a sloped cantilever roof, a double-height walnut entrance with gold LED strips, a black-framed window wall, a glass-railed balcony over the car porch, and patterned pavers.
-- **First floor** is only an outer shell, because no first-floor plan was available.
+- **First floor** has a layout designed to sit over the ground floor: master suite, three more bedrooms with baths, family lounge with dining, a sitting nook and the balcony. No first-floor plan was available, so this part is an illustration, not the architect's design.
 
 ## Features
 
@@ -18,7 +18,7 @@ An interactive, walkable 3D model of a modern two-storey house. It runs in the b
   - **Effects:** ambient occlusion, bloom, and a soft vignette with film grain.
 - **Moving details:** swaying grass blades and spinning ceiling fans.
 - **Evening mode:** a dusk sky with warm interior lights and glowing LED strips.
-- **Interiors:** LED-cove ceilings, chandeliers, a mosaic TV wall, a marble kitchen island, plants, curtains and mirrors.
+- **Interiors:** every room furnished and painted in its own colour with white skirting boards; doors with frames, handles and light switches; LED-cove ceilings, ceiling fans, AC units, chandeliers, a mosaic TV wall, a marble kitchen island, plants, curtains and mirrors.
 
 ## Run it
 
