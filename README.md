@@ -37,5 +37,7 @@ Then open <http://localhost:8765>.
 | --- | --- |
 | Orbit views | Drag to orbit, right-drag to pan, scroll to zoom |
 | Walk inside | Click to look around, **W A S D** or arrows to move, **Shift** to run, **Esc** to free the mouse, then **Esc** or *Exit walk* to leave |
+| Phone, orbit views | One finger to orbit, two fingers to zoom and pan; tap **Menu** for the buttons |
+| Phone, walk inside | Left joystick to move (push further to go faster), drag anywhere to look, **Run** and **Exit** buttons on the right |
 
-If it runs slowly on integrated graphics, turn off **Effects**.
+If it runs slowly on integrated graphics, turn off **Effects**. On phones, Effects start off and the grass is lighter so it stays smooth.
