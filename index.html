@@ -500,13 +500,17 @@ const room = (x1,x2,z1,z2,m) => floor(x1+T/2, x2-T/2, z1+T/2, z2-T/2, m, FL+0.02
 room(3.3,16.6,4.3,20.2,mat.darkWood); room(22.8,33.9,4.3,20.2,mat.darkWood);
 
 // ---------- stairs ----------
+const STAIR = { x0:17.0, xl:11.2, xland:8.9, xu:15.0 };
 {
-  const rise = (H+SL)/22;
-  for (let i=0;i<11;i++){ const x = 14.6 - (i+1)*0.45; box(x, x+0.45, FL, FL+rise*(i+1), 40.0, 43.6, mat.step); }
-  box(8.9, 9.65, FL, FL+rise*11, 35.7, 43.6, mat.step);
-  for (let i=0;i<11;i++){ const x = 9.65 + i*0.45; box(x, x+0.45, FL+rise*(11+i), FL+rise*(12+i), 35.7, 39.6, mat.step); }
-  box(9.6, 14.6, FL, FL+H*0.5, 39.6, 40.0, mat.wall);
-  box(9.6, 14.6, FL+5.5, FL+8.5, 39.76, 39.84, mat.glass);
+  // dog-leg stair: lower flight starts in the entrance hall (the plan's "UP" arrow), deep landing at the west end
+  const rise = (H+SL)/22, runL = (STAIR.x0 - STAIR.xl)/11, runU = (STAIR.xu - STAIR.xl)/11;
+  for (let i=0;i<11;i++){ const x = STAIR.x0 - (i+1)*runL; box(x, x+runL, FL, FL+rise*(i+1), 40.0, 43.6, mat.step); }
+  box(STAIR.xland, STAIR.xl, FL+rise*11-0.5, FL+rise*11, 35.7, 43.6, mat.step);                       // landing slab
+  for (let i=0;i<11;i++){ const x = STAIR.xl + i*runU; box(x, x+runU, FL+rise*(12+i)-0.5, FL+rise*(12+i), 35.7, 39.6, mat.step); }
+  box(STAIR.xl, 15.0, FL, FL+rise*11, 39.6, 40.0, mat.wall);                                        // spine wall
+  box(STAIR.xl, 15.0, FL+rise*11, FL+rise*11+3, 39.76, 39.84, mat.glass);
+  box(15.0, STAIR.x0, FL, FL+3.4, 43.56, 43.64, mat.glass);                                           // balustrade in the hall
+  rbox(15.0, STAIR.x0, FL+3.35, FL+3.5, 43.5, 43.7, mat.steel, 0.05);
 }
 
 // ---------- boundary, gates, fence ----------
@@ -897,10 +901,10 @@ document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { if (wa
 // ---------- walk mode (first person) ----------
 // steps (mat.step) are left out of collision; invisible ramps below carry you up the stairs instead
 const noCollide = new Set([mat.leaf, mat.palm, mat.curtain, mat.led, mat.art, mat.rug, mat.mosaic, mat.step]);
-const colliders = [];
+const colliders = [], slabs = [];   // slabs are walkable floors only, never walls
 scene.updateMatrixWorld(true);
 [groups.walls, groups.ff, groups.roof, groups.rest].forEach(g => g.traverse(o => {
-  if (o.isMesh && !o.isInstancedMesh && !noCollide.has(o.material)) { o.geometry.computeBoundsTree(); colliders.push(o); }
+  if (o.isMesh && !o.isInstancedMesh && !noCollide.has(o.material)) { o.geometry.computeBoundsTree(); (o.material === mat.slab ? slabs : colliders).push(o); }
 }));
 const ramps = [];
 function ramp(x1, y1, x2, y2, z1, z2){      // sloped walking surface from (x1,y1) to (x2,y2)
@@ -910,13 +914,13 @@ function ramp(x1, y1, x2, y2, z1, z2){      // sloped walking surface from (x1,y
   const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side:THREE.DoubleSide })); m.visible = false; m.updateMatrixWorld(); ramps.push(m);
 }
 { const rise = (H+SL)/22;
-  ramp(14.6, FL, 9.65, FL+rise*11, 40.0, 43.6);          // lower flight (west)
-  ramp(9.65, FL+rise*11, 8.9, FL+rise*11, 35.7, 43.6);   // landing
-  ramp(9.65, FL+rise*11, 14.6, FL2, 35.7, 39.6);         // upper flight (east)
+  ramp(STAIR.x0, FL, STAIR.xl, FL+rise*11, 40.0, 43.6);              // lower flight (west)
+  ramp(STAIR.xl, FL+rise*11, STAIR.xland, FL+rise*11, 35.7, 43.6);   // landing
+  ramp(STAIR.xl, FL+rise*11, STAIR.xu, FL2, 35.7, 39.6);             // upper flight (east)
   ramp(15.4, 0.3, 21.2, 0.3, 56.2, 57.3);                // podium step
 }
-const floorColliders = colliders.concat(ramps);
-const EYE = 5.4, RADIUS = 0.75, STEP = 0.9;
+const floorColliders = colliders.concat(slabs, ramps);
+const EYE = 5.4, RADIUS = 0.75, STEP = 1.4;
 const walk = { on:false, yaw:0, pitch:0, x:0, z:0, feet:0, vy:0, keys:{}, drag:false };
 const ray = new THREE.Raycaster(); ray.firstHitOnly = true;
 const _o = new THREE.Vector3(), _d = new THREE.Vector3(), DOWN = new THREE.Vector3(0,-1,0);
@@ -997,22 +1001,30 @@ function updateWalk(dt){
   const f = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0);
   const s = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0);
   const speed = (k.ShiftLeft || k.ShiftRight) ? 13 : 6;
+  // move in small sub-steps so fast movement or a slow frame can never skip past the stair surface
+  let mx = 0, mz = 0;
   if (f || s){
     const sin = Math.sin(walk.yaw), cos = Math.cos(walk.yaw);
-    let mx = -sin*f + cos*s, mz = -cos*f - sin*s; const l = Math.hypot(mx, mz);
+    mx = -sin*f + cos*s; mz = -cos*f - sin*s; const l = Math.hypot(mx, mz);
     mx = mx/l*speed*dt; mz = mz/l*speed*dt;
-    if (mx && !blocked(Math.sign(mx), 0, Math.abs(mx))) walk.x += mx;     // slide along walls axis by axis
-    if (mz && !blocked(0, Math.sign(mz), Math.abs(mz))) walk.z += mz;
+  }
+  const n = Math.max(1, Math.ceil(Math.hypot(mx, mz) / 0.2)), sx = mx/n, sz = mz/n;
+  for (let i=0;i<n;i++){
+    if (sx && !blocked(Math.sign(sx), 0, Math.abs(sx))) walk.x += sx;     // slide along walls axis by axis
+    if (sz && !blocked(0, Math.sign(sz), Math.abs(sz))) walk.z += sz;
+    const fy = floorAt(walk.x, walk.feet, walk.z);
+    if (fy >= walk.feet - 0.05){ walk.feet = fy; walk.vy = 0; }             // stand on the surface (stairs snap up)
   }
   const fy = floorAt(walk.x, walk.feet, walk.z);
-  if (fy >= walk.feet - 0.05){ walk.feet += (fy - walk.feet) * Math.min(1, dt*18); walk.vy = 0; }  // smooth step-up (stairs)
-  else { walk.vy -= 32*dt; walk.feet = Math.max(fy, walk.feet + walk.vy*dt); if (walk.feet === fy) walk.vy = 0; }
+  if (fy < walk.feet - 0.05){ walk.vy -= 32*dt; walk.feet = Math.max(fy, walk.feet + walk.vy*dt); if (walk.feet === fy) walk.vy = 0; }
+  // eye height follows the feet smoothly so stairs feel like steps, not jumps
+  walk.eye = walk.eye === undefined ? walk.feet : walk.eye + (walk.feet - walk.eye) * Math.min(1, dt*14);
   // gentle head bob while moving
   const moving = (f || s) ? 1 : 0;
   walk.bobPhase = (walk.bobPhase || 0) + dt * speed * 1.15 * moving;
   walk.bobAmt = (walk.bobAmt || 0) + (moving - (walk.bobAmt || 0)) * Math.min(1, dt*6);
   const bob = Math.sin(walk.bobPhase * 2) * 0.07 * walk.bobAmt;
-  camera.position.set(walk.x, walk.feet + EYE + bob, walk.z);
+  camera.position.set(walk.x, walk.eye + EYE + bob, walk.z);
   camera.rotation.set(walk.pitch, walk.yaw, Math.sin(walk.bobPhase) * 0.004 * walk.bobAmt, 'YXZ');
   const room = roomAt(walk.x, walk.z, walk.feet);
   roomEl.textContent = room;
