@@ -42,6 +42,17 @@
   #welcome .primary { background:var(--accent); color:#fff; border-color:var(--accent); }
   #helpBtn { padding:4px 9px; font-size:13px; }
   .touch .kb, html:not(.touch) .tc { display:none; }
+  #finishes { position:fixed; right:calc(12px + env(safe-area-inset-right)); top:calc(12px + env(safe-area-inset-top)); width:min(330px, calc(100vw - 24px));
+    max-height:calc(100vh - 24px); overflow:auto; background:rgba(255,255,255,.96); border-radius:14px; box-shadow:0 10px 40px rgba(0,0,0,.3); padding:14px 16px; z-index:25; color:var(--ink); }
+  #finishes[hidden] { display:none; }
+  #finishes h3 { margin:12px 0 6px; font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+  #finishes .top { display:flex; justify-content:space-between; align-items:center; } #finishes .top b { font-size:15px; }
+  #finishes select { width:100%; font:inherit; font-size:13px; padding:6px; border-radius:6px; border:1px solid #c5cfd9; margin-bottom:8px; background:#fff; }
+  .sw { display:flex; flex-wrap:wrap; gap:6px; }
+  .sw button.c { width:30px; height:30px; padding:0; border-radius:50%; border:2px solid #fff; box-shadow:0 0 0 1px #c5cfd9; }
+  .sw button.c.on { box-shadow:0 0 0 2px var(--accent); }
+  .sw button.t { font-size:12px; padding:6px 9px; }
+  #finishes .reset { margin-top:14px; }
   .mlabel { background:#ffb648; color:#1d1d1d; font:600 12px system-ui; padding:3px 7px; border-radius:6px; white-space:nowrap; pointer-events:none; }
   .tod span { min-width:56px; text-align:right; color:var(--ink); font-variant-numeric:tabular-nums; }
   .touch #help { display:none; }
@@ -94,6 +105,10 @@
     <button id="measure">Measure</button>
     <button id="shot">Screenshot</button>
   </div>
+  <div class="row">
+    <button id="finishesBtn">Finishes</button>
+    <button id="soundBtn">Sound: off</button>
+  </div>
   </div>
 </div>
 <div id="help">Drag to orbit · right-drag to pan · scroll to zoom</div>
@@ -107,9 +122,11 @@
     <li class="kb">While walking: W A S D to move, mouse to look, Shift to run</li>
     <li class="tc">While walking: left joystick to move, drag to look</li>
     <li>Use the <b>Time</b> slider to see it from morning to night</li>
+    <li><b>Finishes</b> changes paint, floors and fabrics; <b>Sound</b> adds footsteps and birdsong</li>
   </ul>
   <div class="acts"><button class="primary" id="wTour">Take the guided tour</button><button id="wWalk">Walk inside</button><button id="wClose">Look around</button></div>
 </div></div>
+<div id="finishes" hidden></div>
 <div id="caption"></div><div id="fade"></div><button id="stoptour">Stop tour</button>
 <div id="measureHint">Click two points to measure · click Measure again to finish</div>
 
@@ -282,6 +299,14 @@ makePBR('planks', 512, 6, 5, (u,v) => {
   const b = (0.85 + ph*0.3) * (0.88 + grain*0.12);
   if (gap) return [30,22,18, 0, 0.9];
   return [clamp(98*b), clamp(74*b), clamp(58*b), 0.9 + grain*0.1, 0.38 + grain*0.15];
+});
+// light oak plank floor (finish option)
+makePBR('planksLight', 512, 6, 5, (u,v) => {
+  const col = Math.floor(u*12), fu = u*12 - col, off = hash(col, 7), vv = (v + off) % 1, row = Math.floor(vv*2), fv = vv*2 - row;
+  const ph = hash(col, row+3) - 0.5, grain = Math.sin((u*96 + fbm(u,v,4,4)*6 + fbm(u*3%1, v, 16, 3)*1.5) * Math.PI*2) * 0.5 + 0.5;
+  if (fu < 0.03 || fv < 0.008) return [120,96,72, 0, 0.9];
+  const b = (0.9 + ph*0.18) * (0.9 + grain*0.1);
+  return [clamp(206*b), clamp(172*b), clamp(128*b), 0.9 + grain*0.1, 0.42 + grain*0.12];
 });
 // dark walnut door / panelling (vertical grain)
 makePBR('walnut', 512, 4, 2, (u,v) => {
@@ -477,8 +502,9 @@ const PAINT = [
   [1,'Landing',15.0,17.6,39.8,43.6,0xe6ddcf], [1,'Double-height entrance',15.0,21.6,39.8,49.8,0xe8e1d5],
   [2,'Stair tower',5.0,19.6,35.3,44.0,0xe6ddcf]
 ];
+const PAINT_COLS = [];
 {
-  const N = 32, rects = [], cols = [], lv = [];
+  const N = 32, rects = [], cols = PAINT_COLS, lv = [];
   for (let i=0;i<N;i++){ const p = PAINT[i];
     rects.push(p ? new THREE.Vector4(p[2],p[3],p[4],p[5]) : new THREE.Vector4()); cols.push(new THREE.Color(p ? p[6] : 0xffffff)); lv.push(p ? p[0] : -1); }
   mat.wall.color.set(0xffffff);
@@ -1399,6 +1425,73 @@ plant(13.6, 45.4, 1.1); armchair(13.4, 47.8, 'e', mat.redVelvet);
 for (const z of [57.6, 60.6, 63.6]) cypress(33.3, z, 1.15);
 for (const z of [58.5, 61.5, 64.2]) { box(34.05, 34.25, 4.6, 5.3, z-0.18, z+0.18, mat.gate); box(34.0, 34.05, 4.7, 5.2, z-0.12, z+0.12, mat.led); }
 
+// ---------- interior props (more lived-in detail) ----------
+mat.ceramic = P(0xf7f5f0, { roughness:0.2, clearcoat:0.8 }); mat.ceramicDark = P(0x2b2a29, { roughness:0.25, clearcoat:0.8 });
+mat.clear = P(0xe9f2f5, { transparent:true, opacity:0.35, roughness:0.05, depthWrite:false });
+const bookMats = [0x7a2e2a, 0x24384f, 0xd8cbb4, 0x2f4a3a, 0xb98a3e, 0x3b3b3e, 0xe8e2d6, 0x6b5a7a].map(c => S(c, { roughness:0.7 }));
+const fruitMats = [0xe2552c, 0xf2b632, 0x7ab03a].map(c => P(c, { roughness:0.35, clearcoat:0.4 }));
+let rs = 11; const rnd = () => (rs = (rs * 16807) % 2147483647) / 2147483647;
+function lathe(points, x, y, z, m, seg = 28){ const g = new THREE.LatheGeometry(points.map(([a, b]) => new THREE.Vector2(a, b)), seg);
+  const me = new THREE.Mesh(g, m); me.position.set(x, y, z); me.castShadow = true; groups.rest.add(me); return me; }
+function vase(x, y, z, h = 1.6, r = 0.32, m = mat.ceramic){ lathe([[0,0],[r*0.7,0],[r,h*0.35],[r*0.85,h*0.75],[r*0.4,h*0.92],[r*0.45,h],[r*0.38,h]], x, y, z, m); }
+function bowl(x, y, z, r = 0.55, m = mat.ceramic){ lathe([[0,0],[r*0.5,0],[r,r*0.45],[r*0.96,r*0.5],[r*0.45,0.06],[0,0.06]], x, y, z, m); }
+function books(x1, x2, y, z1, z2, alongX = true){            // a row of book spines standing on a shelf
+  let u = alongX ? x1 : z1; const end = alongX ? x2 : z2;
+  while (u < end - 0.08) { const w = 0.08 + rnd()*0.12, h = 0.75 + rnd()*0.45, m = bookMats[Math.floor(rnd()*bookMats.length)];
+    if (rnd() < 0.08) { u += 0.15; continue; }
+    if (alongX) box(u, u + w, y, y + h, z1, z2, m); else box(x1, x2, y, y + h, u, u + w, m); u += w + 0.005; }
+}
+function bookStack(x, y, z, n = 3){ let yy = y; for (let i=0;i<n;i++){ const w = 0.9 + rnd()*0.4, d = 0.65 + rnd()*0.2, t = 0.1 + rnd()*0.06;
+  box(x - w/2, x + w/2, yy, yy + t, z - d/2, z + d/2, bookMats[(i*3 + 1) % bookMats.length]); yy += t; } return yy; }
+function plate(x, y, z, r = 0.45){ const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r*0.75, 0.05, 28), mat.ceramic); c.position.set(x, y + 0.025, z); groups.rest.add(c); }
+function glassCup(x, y, z){ lathe([[0,0],[0.1,0],[0.13,0.35],[0.12,0.36],[0.09,0.02],[0,0.02]], x, y, z, mat.clear, 16); }
+function bottle(x, y, z, h = 0.7, m = mat.ceramicDark){ lathe([[0,0],[0.12,0],[0.13,h*0.6],[0.06,h*0.8],[0.05,h],[0,h]], x, y, z, m, 16); }
+function fruitBowl(x, y, z){ bowl(x, y, z, 0.6, mat.ceramicDark); for (let i=0;i<6;i++){ const a = i*1.1, f = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 10), fruitMats[i%3]);
+  f.position.set(x + Math.cos(a)*0.25, y + 0.22 + (i>3 ? 0.12 : 0), z + Math.sin(a)*0.25); groups.rest.add(f); } }
+function wallClock(xFace, y, z){ const d = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.08, 40), mat.ceramic); d.rotation.z = Math.PI/2; d.position.set(xFace + 0.05, y, z); groups.rest.add(d);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.05, 8, 40), mat.gold); rim.rotation.y = Math.PI/2; rim.position.set(xFace + 0.06, y, z); groups.rest.add(rim);
+  box(xFace + 0.1, xFace + 0.12, y - 0.02, y + 0.5, z - 0.025, z + 0.025, mat.tv); box(xFace + 0.1, xFace + 0.12, y - 0.025, y + 0.025, z - 0.02, z + 0.36, mat.tv); }
+function sculpture(x, y, z){ const k = new THREE.Mesh(new THREE.TorusKnotGeometry(0.32, 0.1, 90, 12, 2, 3), mat.ceramic); k.position.set(x, y + 0.55, z); k.castShadow = true; groups.rest.add(k);
+  box(x - 0.3, x + 0.3, y, y + 0.12, z - 0.3, z + 0.3, mat.ceramicDark); }
+function branches(x, y, z){ for (let i=0;i<9;i++){ const a = i*0.7, t = 0.12 + (i%3)*0.08;
+  const h = 1.6 + (i%4)*0.35, b = box(-0.012, 0.012, -h/2, h/2, -0.012, 0.012, mat.trunk); b.position.set(x, y + h/2, z); b.rotation.set(Math.sin(a)*t*2, 0, Math.cos(a)*t*2); } }
+
+// lounge: tall white vases + books on the TV console, tray, books and bowl on the coffee table
+vase(22.5, y0+1.4, 21.7, 1.9, 0.3); vase(23.05, y0+1.4, 21.6, 1.3, 0.24, mat.ceramicDark); bookStack(29.7, y0+1.4, 21.7, 3);
+rbox(23.2, 25.4, y0+1.3, y0+1.38, 26.4, 27.9, mat.gold, 0.05); bowl(24.3, y0+1.38, 27.15, 0.45, mat.ceramicDark);
+bookStack(24.2, y0+1.3, 29.0, 2);
+// drawing room: white abstract sculpture on the glass table (as in the video)
+sculpture(28.0, y0+1.38, 45.5); bookStack(27.9, y0+1.38, 47.6, 2);
+// kitchen: proper fridge doors and handles, kettle, coffee machine, plates, fruit bowl, cutting board, wall clock
+box(6.6, 6.62, y0+0.3, y0+6.3, 27.78, 27.82, mat.tv);
+box(6.62, 6.72, y0+2.4, y0+5.4, 27.55, 27.62, mat.steel); box(6.62, 6.72, y0+2.4, y0+5.4, 27.98, 28.05, mat.steel);
+lathe([[0,0],[0.32,0],[0.36,0.5],[0.22,0.75],[0,0.75]], 4.6, y0+3.2, 21.7, mat.steel, 20);                 // kettle
+rbox(5.6, 6.6, y0+3.2, y0+4.6, 21.0, 21.9, mat.ceramicDark, 0.08); box(5.95, 6.25, y0+3.4, y0+3.5, 21.9, 22.1, mat.steel);   // coffee machine
+for (let i=0;i<5;i++) plate(12.9, y0+3.2 + i*0.06, 21.7, 0.42);
+fruitBowl(12.0, y0+3.25, 30.3); rbox(7.8, 9.0, y0+3.25, y0+3.33, 31.0, 31.6, mat.door, 0.03);
+wallClock(3.3 + T/2 + 0.03, FL+7.4, 32.8);
+// bedroom 2 bookshelf filled with books
+for (const y of [0.1, 1.68, 3.28, 4.88]) books(23.3, 24.3, y0 + y, 5.1, 7.5, false);
+// baths: bottles on the vanities and bath mats
+bottle(21.9, y0+2.9, 5.2, 0.6); bottle(22.1, y0+2.9, 5.5, 0.5, mat.ceramic); bottle(28.2, y0+2.9, 1.25, 0.6); bottle(4.6, y0+2.9, 41.8, 0.55);
+rbox(18.4, 20.4, y0, y0+0.04, 9.0, 10.4, mat.fabricTaupe, 0.02); rbox(4.0, 5.6, y0, y0+0.04, 38.2, 39.6, mat.fabricTaupe, 0.02);
+// entrance console: books and a small bowl
+bookStack(20.75, y0+2.8, 46.2, 2); bowl(20.7, y0+2.8, 44.9 + 0.6, 0.3, mat.ceramicDark);
+
+// first-floor props, built at ground heights inside the lifted first-floor group
+{ const keep = groups.rest; groups.rest = ffFurn;
+  // dining table set for dinner, with a branch centrepiece
+  for (let i=0;i<2;i++){ const x = 16.6 + 4.4*(i+0.5)/2; for (const z of [27.55, 30.05]) { plate(x, y0+2.6, z); glassCup(x + 0.55, y0+2.6, z + (z < 29 ? 0.25 : -0.25)); } }
+  plate(16.2 + 0.75, y0+2.6, 28.8); plate(21.4 - 0.75, y0+2.6, 28.8);
+  vase(18.8, y0+2.6, 28.8, 1.2, 0.28, mat.ceramicDark); branches(18.8, y0+3.5, 28.8);
+  // family lounge: vases and books on the TV unit, bowl on the coffee table
+  vase(24.5, y0+1.6, 21.4, 1.6, 0.26); bookStack(30.8, y0+1.6, 21.4, 3); bowl(27.2, y0+1.3, 25.8, 0.5, mat.ceramicDark);
+  // bedroom 4 desk: books; master: books on the side table
+  bookStack(24.2, y0+2.6, 12.6, 3); bookStack(26.6, y0+2.0, 51.6, 2);
+  // baths
+  bottle(21.9, y0+2.9, 5.2, 0.6); bottle(30.2, y0+2.9, 5.0, 0.6); bottle(13.9, y0+2.9, 30.8, 0.5); bottle(33.0, y0+2.9, 38.4, 0.6);
+  groups.rest = keep; mergeStatic(ffFurn); }
+
 // ---------- merge static meshes per material (fewer draw calls) ----------
 function mergeStatic(group){
   const buckets = new Map();
@@ -1645,13 +1738,13 @@ function roomAt(x, z, feet){
 }
 const hud = document.createElement('div'); hud.id = 'walkhud';
 hud.innerHTML = `<div id="room"></div><div id="cross"></div>
-  <div id="keys">Click to look around · <b>W A S D</b> / arrows to move · <b>Shift</b> run · <b>Esc</b> frees the mouse · <b>M</b> map · <button id="roomsbtn">Rooms</button><button id="exitwalk">Exit walk</button></div>
+  <div id="keys">Click to look around · <b>W A S D</b> / arrows to move · <b>Shift</b> run · <b>Esc</b> frees the mouse · <b>M</b> map · <button id="roomsbtn">Rooms</button><button id="soundbtn2">Sound</button><button id="exitwalk">Exit walk</button></div>
   <canvas id="minimap" width="220" height="400"></canvas>
   <div id="roomsPanel" hidden></div>
   <div id="touchui">
     <div id="joy"><div id="knob"></div></div>
     <div id="lookhint">Drag anywhere to look</div>
-    <div id="tbtns"><button id="roomsbtn2">Rooms</button><button id="runbtn">Run</button><button id="exitwalk2">Exit</button></div>
+    <div id="tbtns"><button id="soundbtn3">Sound</button><button id="roomsbtn2">Rooms</button><button id="runbtn">Run</button><button id="exitwalk2">Exit</button></div>
   </div>`;
 document.body.appendChild(hud);
 const style = document.createElement('style');
@@ -1832,6 +1925,7 @@ function updateWalk(dt){
   camera.rotation.set(walk.pitch, walk.yaw, Math.sin(walk.bobPhase) * 0.004 * walk.bobAmt, 'YXZ');
   const room = roomAt(walk.x, walk.z, walk.feet);
   roomEl.textContent = room;
+  soundFrame(room);
   // eye adaptation: brighten slowly when you step indoors, like your eyes would
   const outside = ['Outside', 'Lawn', 'Podium', 'Car porch', 'Balcony', 'Roof terrace'].includes(room);
   const target = baseExposure * (outside ? 1 : (evening ? 1.15 : 1.7));
@@ -1868,6 +1962,128 @@ function applyFov(force){
   camera.aspect = a; camera.updateProjectionMatrix();
 }
 applyFov();
+// ---------- finishes: paint per room, floors, upholstery, facade stone ----------
+const FIN = {
+  paints: [['Warm white',0xefe9de],['Greige',0xd6cab8],['Taupe',0xc9b9a3],['Blue-grey',0xc3ccd2],['Sage',0xc1cdb9],['Dusty rose',0xd8c2b8],
+           ['Soft blue',0xc6d4dd],['Warm grey',0xcbc2b6],['Charcoal',0x6d6a66],['Terracotta',0xc9876a],['Olive',0x9a9a72],['Navy',0x4d5a6e]],
+  floors: { 'White marble':['marble',0xffffff,0.7], 'Beige marble':['marble',0xf1e2c8,0.7], 'Grey stone':['stone',0xb3b3b0,0.25], 'Light oak':['planksLight',0xffffff,0.35] },
+  bedFloors: { 'Dark oak':['planks',0xffffff,0.35], 'Light oak':['planksLight',0xffffff,0.35], 'Grey tile':['marble',0xc9c9c7,0.5] },
+  fabrics: { 'Cream':0xece5d8, 'Stone grey':0xb7b3ad, 'Charcoal':0x4a4a4e, 'Navy':0x2f3d57, 'Emerald':0x2f5e4a, 'Terracotta':0xa8573c },
+  stones: { 'Beige limestone':0xeadcc8, 'White':0xf6f4f0, 'Warm grey':0xc9c4bc }
+};
+const paintKeys = [...new Set(PAINT.map(q => q[0] + '|' + q[1]))];
+const defaultPaint = PAINT_COLS.map(c => c.getHex());
+let finState = {};
+try { finState = JSON.parse(localStorage.getItem('house3d-finishes') || '{}'); } catch {}
+function saveFin(){ try { localStorage.setItem('house3d-finishes', JSON.stringify(finState)); } catch {} }
+function setFloorMat(m, [texName, tint, cc]){ const t = textures[texName]; m.map = t.map; m.normalMap = t.normalMap; m.roughnessMap = t.roughnessMap; m.color.set(tint); m.clearcoat = cc; m.needsUpdate = true; }
+function applyFinishes(){
+  PAINT.forEach((q, i) => { const k = q[0] + '|' + q[1]; PAINT_COLS[i].setHex(finState.paint?.[k] ?? defaultPaint[i]); });
+  setFloorMat(mat.marble, FIN.floors[finState.floor] || FIN.floors['White marble']);
+  setFloorMat(mat.darkWood, FIN.bedFloors[finState.bedFloor] || FIN.bedFloors['Dark oak']);
+  mat.fabric.color.setHex(FIN.fabrics[finState.fabric] ?? FIN.fabrics['Cream']);
+  mat.stone.color.setHex(FIN.stones[finState.stone] ?? FIN.stones['Beige limestone']);
+}
+const finEl = document.getElementById('finishes');
+const levelName = ['Ground', 'First', 'Roof'];
+function buildFinishes(){
+  const curRoom = finEl.querySelector('select')?.value || 'all';
+  const opts = `<option value="all">All rooms</option>` + paintKeys.map(k => { const [l, n] = k.split('|'); return `<option value="${k}" ${k === curRoom ? 'selected' : ''}>${n} · ${levelName[l]}</option>`; }).join('');
+  const hex = (c) => '#' + c.toString(16).padStart(6, '0');
+  const curPaint = curRoom === 'all' ? null : (finState.paint?.[curRoom] ?? defaultPaint[PAINT.findIndex(q => q[0] + '|' + q[1] === curRoom)]);
+  const tbtn = (group, list, cur) => Object.keys(list).map(n => `<button class="t ${n === cur ? 'on' : ''}" data-g="${group}" data-v="${n}">${n}</button>`).join('');
+  finEl.innerHTML = `<div class="top"><b>Finishes</b><button id="finClose">Close</button></div>
+    <h3>Wall paint</h3><select aria-label="Room">${opts}</select>
+    <div class="sw">${FIN.paints.map(([n, c]) => `<button class="c ${c === curPaint ? 'on' : ''}" title="${n}" aria-label="${n}" data-g="paint" data-v="${c}" style="background:${hex(c)}"></button>`).join('')}</div>
+    <h3>Floors · living areas</h3><div class="sw">${tbtn('floor', FIN.floors, finState.floor || 'White marble')}</div>
+    <h3>Floors · bedrooms</h3><div class="sw">${tbtn('bedFloor', FIN.bedFloors, finState.bedFloor || 'Dark oak')}</div>
+    <h3>Sofas & upholstery</h3><div class="sw">${tbtn('fabric', FIN.fabrics, finState.fabric || 'Cream')}</div>
+    <h3>Facade stone</h3><div class="sw">${tbtn('stone', FIN.stones, finState.stone || 'Beige limestone')}</div>
+    <button class="reset">Reset to original</button>`;
+}
+finEl.addEventListener('pointerdown', (e) => e.stopPropagation());
+finEl.addEventListener('change', () => buildFinishes());
+finEl.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'finClose') { finEl.hidden = true; return; }
+  if (b.classList.contains('reset')) { finState = {}; saveFin(); applyFinishes(); buildFinishes(); return; }
+  const g = b.dataset.g, v = b.dataset.v; if (!g) return;
+  if (g === 'paint') { const room = finEl.querySelector('select').value; finState.paint = finState.paint || {};
+    (room === 'all' ? paintKeys : [room]).forEach(k => finState.paint[k] = +v); }
+  else finState[g] = v;
+  saveFin(); applyFinishes(); buildFinishes();
+});
+document.getElementById('finishesBtn').addEventListener('click', () => { buildFinishes(); finEl.hidden = !finEl.hidden; });
+applyFinishes();
+
+// ---------- sound: synthesised ambience and footsteps (off until you turn it on) ----------
+const snd = { on:false, ctx:null };
+function noiseBuffer(ctx, sec){ const b = ctx.createBuffer(1, ctx.sampleRate * sec, ctx.sampleRate), d = b.getChannelData(0);
+  let last = 0; for (let i=0;i<d.length;i++){ const w = Math.random()*2 - 1; last = (last + 0.02*w) / 1.02; d[i] = last * 3.5; } return b; }    // brown-ish noise
+function initSound(){
+  const ctx = snd.ctx = new (window.AudioContext || window.webkitAudioContext)();
+  snd.master = ctx.createGain(); snd.master.gain.value = 0.8; snd.master.connect(ctx.destination);
+  snd.amb = ctx.createBiquadFilter(); snd.amb.type = 'lowpass'; snd.amb.frequency.value = 16000; snd.amb.connect(snd.master);   // muffles the outdoors when inside
+  snd.noise = noiseBuffer(ctx, 4); snd.white = (() => { const b = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), d = b.getChannelData(0); for (let i=0;i<d.length;i++) d[i] = Math.random()*2 - 1; return b; })();
+  // wind: slowly swelling filtered noise
+  const w = ctx.createBufferSource(); w.buffer = snd.noise; w.loop = true;
+  const wf = ctx.createBiquadFilter(); wf.type = 'bandpass'; wf.frequency.value = 420; wf.Q.value = 0.6;
+  snd.wind = ctx.createGain(); snd.wind.gain.value = 0.05; w.connect(wf).connect(snd.wind).connect(snd.amb); w.start();
+  const lfo = ctx.createOscillator(); lfo.frequency.value = 0.06; const lg = ctx.createGain(); lg.gain.value = 0.03; lfo.connect(lg).connect(snd.wind.gain); lfo.start();
+  // crickets: a high tone gated in quick pulses, then in slower bursts
+  const c = ctx.createOscillator(); c.type = 'sine'; c.frequency.value = 4700;
+  const g1 = ctx.createGain(); g1.gain.value = 0; const p1 = ctx.createOscillator(); p1.type = 'square'; p1.frequency.value = 32; const p1g = ctx.createGain(); p1g.gain.value = 0.5;
+  p1.connect(p1g).connect(g1.gain); const g2 = ctx.createGain(); g2.gain.value = 0; const p2 = ctx.createOscillator(); p2.type = 'square'; p2.frequency.value = 1.6; const p2g = ctx.createGain(); p2g.gain.value = 0.5;
+  p2.connect(p2g).connect(g2.gain); snd.crickets = ctx.createGain(); snd.crickets.gain.value = 0;
+  c.connect(g1).connect(g2).connect(snd.crickets).connect(snd.amb); c.start(); p1.start(); p2.start();
+  // ceiling-fan hum
+  const f = ctx.createBufferSource(); f.buffer = snd.noise; f.loop = true; const ff = ctx.createBiquadFilter(); ff.type = 'lowpass'; ff.frequency.value = 160;
+  snd.fan = ctx.createGain(); snd.fan.gain.value = 0; f.connect(ff).connect(snd.fan).connect(snd.master); f.start();
+  snd.birds = ctx.createGain(); snd.birds.gain.value = 0.5; snd.birds.connect(snd.amb);
+  snd.timer = setInterval(soundTick, 250);
+}
+function chirp(t, pan){                                    // one bird phrase: a few quick rising/falling whistles
+  const ctx = snd.ctx, base = 2600 + Math.random()*1800, n = 2 + Math.floor(Math.random()*4), pn = ctx.createStereoPanner(); pn.pan.value = pan; pn.connect(snd.birds);
+  for (let i=0;i<n;i++){ const o = ctx.createOscillator(), g = ctx.createGain(), t0 = t + i*(0.09 + Math.random()*0.06), d = 0.05 + Math.random()*0.07;
+    o.frequency.setValueAtTime(base, t0); o.frequency.exponentialRampToValueAtTime(base*(1.25 + Math.random()*0.35), t0 + d*0.5); o.frequency.exponentialRampToValueAtTime(base*0.9, t0 + d);
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.05, t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+    o.connect(g).connect(pn); o.start(t0); o.stop(t0 + d + 0.02); }
+}
+function footstep(surface){
+  const ctx = snd.ctx, t = ctx.currentTime, src = ctx.createBufferSource(); src.buffer = snd.white;
+  const f = ctx.createBiquadFilter(), g = ctx.createGain();
+  const P = { marble:['bandpass', 2200, 1.2, 0.16, 0.05], wood:['bandpass', 650, 1.0, 0.22, 0.08], grass:['highpass', 2500, 0.7, 0.06, 0.12], stone:['bandpass', 1500, 0.9, 0.13, 0.07] }[surface];
+  f.type = P[0]; f.frequency.value = P[1] * (0.9 + Math.random()*0.2); f.Q.value = P[2];
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(P[3], t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + P[4]);
+  src.connect(f).connect(g).connect(snd.master); src.start(t, Math.random()*0.8); src.stop(t + P[4] + 0.02);
+}
+let sndInside = false, sndStepIdx = 0;
+function soundTick(){
+  if (!snd.on) return;
+  const t = snd.ctx.currentTime, day = 1 - dusk, ramp = (p, v) => p.setTargetAtTime(v, t, 0.6);
+  ramp(snd.amb.frequency, sndInside ? 900 : 16000);
+  ramp(snd.wind.gain, sndInside ? 0.02 : 0.05);
+  ramp(snd.crickets.gain, Math.pow(dusk, 1.5) * (sndInside ? 0.01 : 0.025));
+  if (Math.random() < 0.18 * day) chirp(t + Math.random()*0.2, Math.random()*1.6 - 0.8);
+  let fan = 0; if (walk.on || touring) { const c = camera.position, v = new THREE.Vector3();
+    fans.forEach(r => { r.getWorldPosition(v); const d = c.distanceTo(v); if (r.parent.visible !== false) fan = Math.max(fan, 1 - d / 13); }); }
+  ramp(snd.fan.gain, 0.12 * Math.max(0, fan));
+}
+function soundFrame(room){                                  // called every frame while walking
+  if (!snd.on) return;
+  sndInside = !['Outside', 'Lawn', 'Podium', 'Car porch', 'Balcony', 'Roof terrace'].includes(room);
+  const idx = Math.floor((walk.bobPhase || 0) / Math.PI);
+  if (idx !== sndStepIdx) { sndStepIdx = idx; if (walk.bobAmt > 0.3)
+    footstep(/Bedroom|Master bedroom/.test(room) ? 'wood' : room === 'Lawn' ? 'grass' : ['Outside','Podium','Car porch','Balcony','Roof terrace'].includes(room) ? 'stone' : 'marble'); }
+}
+function setSound(on){
+  snd.on = on;
+  if (on && !snd.ctx) initSound();
+  if (snd.ctx) { on ? snd.ctx.resume() : snd.ctx.suspend(); }
+  ['soundBtn','soundbtn2','soundbtn3'].forEach(id => { const b = document.getElementById(id); if (!b) return; b.classList.toggle('on', on); if (id === 'soundBtn') b.textContent = on ? 'Sound: on' : 'Sound: off'; });
+}
+['soundBtn','soundbtn2','soundbtn3'].forEach(id => document.getElementById(id)?.addEventListener('click', (e) => { e.stopPropagation(); setSound(!snd.on); }));
+
 // ---------- guided tour ----------
 // [x, z, storey, facing, pitch, caption, seconds to the next stop]; storey changes fade through black
 const TOUR = [
@@ -1910,6 +2126,7 @@ function updateTour(dt){
   const cap = (e < 0.5 ? a[5] : b[5]) || ''; if (cap) capEl.textContent = cap;
   capEl.style.opacity = cap ? 1 : 0;
   const outside = z > 54 && lvl === 0 || lvl === 2;
+  sndInside = !outside;
   renderer.toneMappingExposure += (baseExposure * (outside ? 1 : 1.7) - renderer.toneMappingExposure) * Math.min(1, dt * 1.5);
   updateMirrors(lvl);
 }

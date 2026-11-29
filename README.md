@@ -23,11 +23,13 @@ An interactive, walkable 3D model of a modern two-storey house. It runs in the b
 - **Full screen** button and smooth camera moves between views.
 - **Neighbourhood:** a modern beige villa and a classical white villa next door (as in the video), houses behind and across the street, street trees, a distant tree line, street lights, road markings, a parked car and clouds.
 - **Welcome card** with the controls on first visit (the **?** button shows it again) and a fly-in when the page opens.
+- **Finishes:** change the wall paint per room (or all at once), floors for living areas and bedrooms, upholstery fabric and the facade stone; choices are remembered on your device.
+- **Sound:** footsteps that match the floor (marble, wood, grass, stone), birds by day, crickets at night, wind and ceiling-fan hum; outdoor sounds are muffled indoors. Off until you press **Sound**.
 - **Guided tour:** an automatic walk-through from the street to the roof, with room captions.
 - **Measure:** click two points to get the distance in feet and inches.
 - **Screenshot:** saves the current view as a PNG.
 - **Polish:** reflections on the polished floors while walking (desktop), leafy indoor plants, textured palm fronds, facade uplights at night, and automatic resolution scaling to keep the frame rate up.
-- **Interiors:** every room furnished and painted in its own colour with white skirting boards; doors with frames, handles and light switches; LED-cove ceilings, ceiling fans, AC units, chandeliers, a mosaic TV wall, a marble kitchen island, plants, curtains and mirrors.
+- **Interiors:** every room furnished and lived-in (books, vases, kitchen appliances, a table set for dinner, bathroom bottles and mats), and painted in its own colour with white skirting boards; doors with frames, handles and light switches; LED-cove ceilings, ceiling fans, AC units, chandeliers, a mosaic TV wall, a marble kitchen island, plants, curtains and mirrors.
 
 ## Run it
 
