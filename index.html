@@ -71,6 +71,7 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 const PW = 34.625, PD = 65;   // plot width (x) / depth (z); z=0 rear, z=65 street
 const T = 0.75, H = 10, FL = 0.5, SL = 1.0;
 const FL2 = FL + H + SL, TOP = FL2 + H;
+const STAIR = { x0:17.0, xl:11.2, xland:8.9, xu:15.0 };   // dog-leg stair layout, same on every storey
 
 // ---------- renderer ----------
 const renderer = new THREE.WebGLRenderer({ antialias:false, powerPreference:'high-performance' });
@@ -357,7 +358,8 @@ const PAINT = [
   [1,'Bedroom 3',3.3,16.6,4.3,20.2,0xd8c2b8], [1,'Bedroom 4',22.8,33.9,4.3,20.2,0xc1cdb9], [1,'Bedroom 5',3.3,14.7,20.2,35.3,0xc6d4dd],
   [1,'Upper lobby',16.6,22.8,14.8,20.2,0xe6ddcf], [1,'Family lounge',14.7,33.9,20.2,35.3,0xddcfba], [1,'Sitting nook',3.3,8.5,35.3,44.0,0xe2d9cb],
   [1,'Landing',8.5,21.6,35.3,39.8,0xe6ddcf], [1,'Stairwell',8.5,15.0,39.8,44.0,0xe6ddcf], [1,'Master bedroom',21.6,33.9,35.3,53.8,0xcbc2b6],
-  [1,'Double-height entrance',15.0,21.6,39.8,49.8,0xe8e1d5]
+  [1,'Landing',15.0,17.6,39.8,43.6,0xe6ddcf], [1,'Double-height entrance',15.0,21.6,39.8,49.8,0xe8e1d5],
+  [2,'Stair tower',5.0,19.6,35.3,44.0,0xe6ddcf]
 ];
 {
   const N = 32, rects = [], cols = [], lv = [];
@@ -372,14 +374,14 @@ const PAINT = [
       sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       vec3 nW = normalize(vWNrm);
       if (abs(nW.y) < 0.5) {                                   // vertical faces only; ceilings stay white
-        float lvl = vWPos.y > ${(FL2-0.3).toFixed(2)} ? 1.0 : 0.0;
+        float lvl = vWPos.y > ${(TOP+SL-0.3).toFixed(2)} ? 2.0 : (vWPos.y > ${(FL2-0.3).toFixed(2)} ? 1.0 : 0.0);
         vec2 p = vWPos.xz + nW.xz * 0.3;                       // step into the room this face looks into
         vec3 paint = vec3(0.86, 0.83, 0.78);
         for (int i = 0; i < ${PAINT.length}; i++) {
           vec4 r = uRects[i];
           if (abs(uLv[i] - lvl) < 0.1 && p.x > r.x && p.x < r.y && p.y > r.z && p.y < r.w) { paint = uCols[i]; break; }
         }
-        float yl = vWPos.y - (lvl > 0.5 ? ${FL2.toFixed(2)} : ${FL.toFixed(2)});
+        float yl = vWPos.y - (lvl > 1.5 ? ${(TOP+SL).toFixed(2)} : (lvl > 0.5 ? ${FL2.toFixed(2)} : ${FL.toFixed(2)}));
         if (yl < 0.34) paint = vec3(0.93); else if (yl < 0.37) paint = vec3(0.55);   // white skirting + shadow line
         diffuseColor.rgb *= paint * vec3(1.05, 1.0, 0.93);   // warm bias: offsets the cool skylight indoors
       }`);
@@ -494,7 +496,7 @@ box(14.4, 15.4, FL, TOP+1, 49.4, 50.6, mat.stone, groups.ff);
 box(21.2, 22.2, FL, TOP+1, 49.4, 50.6, mat.stone, groups.ff);
 box(15.0, 21.6, TOP, TOP+1, 49.4, 50.6, mat.stone, groups.ff);
 box(15.32, 15.4, FL+0.5, TOP, 50.56, 50.62, mat.led, groups.ff); box(21.2, 21.28, FL+0.5, TOP, 50.56, 50.62, mat.led, groups.ff);
-wall('z', 15.0, 39.8, 49.8, [], { ...ext, base:FL+H, h:H+SL, group:groups.ff });
+wall('z', 15.0, 43.6, 49.8, [], { ...ext, base:FL+H, h:H+SL, group:groups.ff });
 wall('z', 21.6, 39.8, 49.8, [], { ...ext, base:FL+H, h:H+SL, group:groups.ff, lining:1 });
 { const f = box(-1.1, 1.1, FL2-0.5, TOP+1.5, -0.2, 0.2, mat.darkPanel, groups.ff); f.position.set(13.9, f.position.y, 50.4); f.rotation.y = -0.35; }
 
@@ -524,7 +526,21 @@ wall('x', 44.0, 3.3, 15.0, [[4.0,8.0,'d',0]], { ...ffo, h:H, lining:-1 });
   wall('x', 42.0, 27.4, 33.9, [], fo);
 }
 // first-floor railings around the stairwell and the double-height void
-box(15.0, 21.6, FL2, FL2+3.5, 39.76, 39.84, mat.glass, groups.ff); rbox(15.0, 21.6, FL2+3.45, FL2+3.6, 39.7, 39.9, mat.steel, 0.05, groups.ff);
+box(17.6, 21.6, FL2, FL2+3.5, 39.76, 39.84, mat.glass, groups.ff); rbox(17.6, 21.6, FL2+3.45, FL2+3.6, 39.7, 39.9, mat.steel, 0.05, groups.ff);
+// stair bridge over the edge of the entrance void, where the roof stair starts
+box(15.0, 17.6, FL+H, FL2, 39.8, 43.6, mat.slab, groups.ff); box(15.0, 17.6, FL2, FL2+0.03, 39.8, 43.6, mat.marble, groups.ff);
+box(17.56, 17.64, FL2, FL2+3.5, 39.8, 43.6, mat.glass, groups.ff); rbox(17.5, 17.7, FL2+3.45, FL2+3.6, 39.8, 43.6, mat.steel, 0.05, groups.ff);
+box(15.0, 17.6, FL2, FL2+3.5, 43.56, 43.64, mat.glass, groups.ff); rbox(15.0, 17.6, FL2+3.45, FL2+3.6, 43.5, 43.7, mat.steel, 0.05, groups.ff);
+// first floor -> roof: the same dog-leg one storey up
+{
+  const rise = (H+SL)/22, runL = (STAIR.x0 - STAIR.xl)/11, runU = (STAIR.xu - STAIR.xl)/11;
+  for (let i=0;i<11;i++){ const x = STAIR.x0 - (i+1)*runL, top = FL2 + rise*(i+1);
+    box(x, x+runL, x >= 15 ? FL2 : top-0.5, top, 40.0, 43.6, mat.step, groups.ff); }
+  box(STAIR.xland, STAIR.xl, FL2+rise*11-0.5, FL2+rise*11, 35.7, 43.6, mat.step, groups.ff);
+  for (let i=0;i<11;i++){ const x = STAIR.xl + i*runU; box(x, x+runU, FL2+rise*(12+i)-0.5, FL2+rise*(12+i), 35.7, 39.6, mat.step, groups.ff); }
+  box(STAIR.xl, 15.0, FL2, FL2+rise*11, 39.6, 40.0, mat.wall, groups.ff);
+  box(STAIR.xl, 15.0, FL2+rise*11, FL2+rise*11+3, 39.76, 39.84, mat.glass, groups.ff);
+}
 box(8.46, 8.54, FL2, FL2+3.5, 35.3, 44.0, mat.glass, groups.ff); rbox(8.4, 8.6, FL2+3.45, FL2+3.6, 35.3, 44.0, mat.steel, 0.05, groups.ff);
 box(8.5, 14.6, FL2, FL2+3.5, 35.26, 35.34, mat.glass, groups.ff); rbox(8.5, 14.6, FL2+3.45, FL2+3.6, 35.2, 35.4, mat.steel, 0.05, groups.ff);
 box(4.0, 5.9, FL2, FL2+7, 43.9, 43.98, mat.glassExt, groups.ff);                              // sliding glass panel, half open
@@ -548,19 +564,53 @@ for (let x=0.8; x<15; x+=2.4) box(x-0.05, x+0.05, FL2, FL2+3.5, 58.85, 59.0, mat
 // ===== SLOPED CANTILEVER ROOF =====
 {
   const r = new THREE.Group(); groups.roof.add(r);
-  const W = 36, D = 55;
+  const W = 36, D = 7.9;                                   // front band only; the terrace behind is open
   const top = new THREE.Mesh(new THREE.BoxGeometry(W, 1.6, D), mat.stone); worldUV(top.geometry, 0, 0, 0); top.castShadow = top.receiveShadow = true;
   const under = new THREE.Mesh(new THREE.BoxGeometry(W - 1.2, 0.3, D - 1.2), mat.soffit); under.position.y = -0.95; under.receiveShadow = true;
   r.add(top, under);
   for (let x=-15; x<=15; x+=5) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.18,0.18,0.05,16), mat.led); l.position.set(x, -1.12, D/2 - 2); r.add(l); }
-  r.position.set(PW/2 + 0.4, TOP + 1.9, 2.5 + D/2);
+  r.position.set(PW/2 + 0.4, TOP + 1.9, 50.0 + D/2);
   r.rotation.z = Math.atan2(2.2, W);
 }
-wall('x', 4.3, 3.3, 33.9, [], { mat:mat.stone, base:TOP, h:1.3, group:groups.roof });
-wall('z', 3.3, 4.3, 44.0, [], { mat:mat.stone, base:TOP, h:1.0, group:groups.roof });
-wall('z', 33.9, 4.3, 53.8, [], { mat:mat.stone, base:TOP, h:2.4, group:groups.roof });
-wall('x', 44.0, 3.3, 15.0, [], { mat:mat.stone, base:TOP, h:1.1, group:groups.roof });
-slab(3.3,33.9,4.3,53.8,TOP,groups.roof);
+// roof slab with the stairwell left open for the roof stair
+slab(3.3,33.9,4.3,35.3,TOP,groups.roof); slab(3.3,8.5,35.3,53.8,TOP,groups.roof);
+slab(15.0,33.9,35.3,53.8,TOP,groups.roof); slab(8.5,15.0,44.0,53.8,TOP,groups.roof);
+// ===== ROOF TERRACE (from the tower floor plan) =====
+const RL = TOP + SL;                                        // terrace finished level
+mat.terrace = S(0xf2ece2, tx('stone', 0.6));
+{
+  const tf = (x1,x2,z1,z2) => box(x1,x2,RL,RL+0.04,z1,z2,mat.terrace,groups.roof);
+  tf(3.55,33.65,4.55,35.3); tf(3.55,8.875,35.3,49.35); tf(14.625,33.65,35.3,49.35); tf(8.875,14.625,43.625,49.35);
+  const par = { mat:mat.stone, base:RL, h:3.5, t:0.5, group:groups.roof };
+  wall('z', 3.3, 4.3, 49.6, [], par); wall('z', 33.9, 4.3, 49.6, [], par);
+  wall('x', 4.3, 3.3, 33.9, [], par); wall('x', 49.6, 3.3, 33.9, [], par);
+  box(3.0, 34.2, RL+3.5, RL+3.65, 4.0, 4.6, mat.slab, groups.roof); box(3.0, 34.2, RL+3.5, RL+3.65, 49.3, 49.9, mat.slab, groups.roof);   // coping
+  box(3.0, 3.6, RL+3.5, RL+3.65, 4.0, 49.9, mat.slab, groups.roof); box(33.6, 34.2, RL+3.5, RL+3.65, 4.0, 49.9, mat.slab, groups.roof);
+  // stair tower (stair hall 14'-2" x 8'): door to the terrace on the south, window on the west
+  const tw = { ...ext, base:RL, h:9, group:groups.roof };
+  wall('z', 5.0, 35.3, 44.0, [[38.0,41.0,'w']], { ...tw, lining:1 });
+  wall('z', 19.6, 35.3, 44.0, [], { ...tw, lining:-1 });
+  wall('x', 35.3, 5.0, 19.6, [], { ...tw, lining:1 });
+  wall('x', 44.0, 5.0, 19.6, [[15.6,18.6,'d',1]], { ...tw, lining:-1 });   // door opens out onto the terrace
+  box(5.0-T/2-0.3, 19.6+T/2+0.3, RL+9, RL+9.7, 35.3-T/2-0.3, 44.0+T/2+0.3, mat.stone, groups.roof);   // tower roof
+  box(5.0+T/2, 19.6-T/2, RL+8.94, RL+9, 35.3+T/2, 44.0-T/2, mat.wall, groups.roof);                    // ceiling
+  for (const x of [7, 11, 17.3]) box(x-0.15, x+0.15, RL+8.92, RL+8.94, 39.5-0.15, 39.5+0.15, mat.led, groups.roof);
+  box(15.3, 18.9, RL+7.3, RL+7.4, 44.4, 45.4, mat.slab, groups.roof);                                  // door canopy
+  // water tanks on the tower roof
+  for (const x of [9, 14]) { const tk = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 3.6, 28), mat.white);
+    tk.position.set(x, RL+9.7+1.8, 39.6); tk.castShadow = true; groups.roof.add(tk);
+    const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.25, 16), mat.gate); lid.position.set(x, RL+11.6, 39.6); groups.roof.add(lid); }
+  // solar panels on the rear terrace
+  for (let i=0;i<4;i++) for (let j=0;j<2;j++){
+    const pnl = box(-2.2, 2.2, -0.05, 0.05, -1.6, 1.6, mat.tv, groups.roof);
+    pnl.position.set(8 + i*5.2, RL + 1.6, 9 + j*5); pnl.rotation.x = 0.35;
+    box(7.6 + i*5.2, 7.8 + i*5.2, RL, RL+1.4, 8.6 + j*5, 8.8 + j*5, mat.steel, groups.roof);
+    box(8.2 + i*5.2, 8.4 + i*5.2, RL, RL+1.4, 8.6 + j*5, 8.8 + j*5, mat.steel, groups.roof);
+  }
+  // planters on the terrace
+  for (const [x,z] of [[28,24],[31,24]]) { const pt = new THREE.Mesh(new THREE.CylinderGeometry(0.8,0.6,1.6,20), mat.stone);
+    pt.position.set(x, RL+0.8, z); pt.castShadow = true; groups.roof.add(pt); }
+}
 
 // ---------- ground surfaces ----------
 function floor(x1,x2,z1,z2,m,y=FL){ const f = box(x1,x2,y-0.2,y,z1,z2,m); f.castShadow = false; return f; }
@@ -582,7 +632,6 @@ const room = (x1,x2,z1,z2,m) => floor(x1+T/2, x2-T/2, z1+T/2, z2-T/2, m, FL+0.02
 room(3.3,16.6,4.3,20.2,mat.darkWood); room(22.8,33.9,4.3,20.2,mat.darkWood);
 
 // ---------- stairs ----------
-const STAIR = { x0:17.0, xl:11.2, xland:8.9, xu:15.0 };
 {
   // dog-leg stair: lower flight starts in the entrance hall (the plan's "UP" arrow), deep landing at the west end
   const rise = (H+SL)/22, runL = (STAIR.x0 - STAIR.xl)/11, runU = (STAIR.xu - STAIR.xl)/11;
@@ -779,7 +828,7 @@ sofa(22.4,25.0,41.0,50.0,'w'); sofa(30.6,33.2,41.0,50.0,'e',mat.fabricDark); sof
 rbox(26.5,29.5,y0,y0+1.3,42.5,48.5,mat.table,0.1);
 chandelier(28, 45.5, FL+H, 3.2, 14, 1.6);
 box(22.1, 33.5, FL, FL+H, 52.9, 53.0, mat.curtain);
-chandelier(18.3, 44.5, FL+H+SL+H-0.2, 9, 22, 1.8, groups.ff);
+chandelier(18.6, 46.6, FL+H+SL+H-0.2, 8, 22, 1.6, groups.ff);
 // kitchen
 rbox(3.8,13.8,y0,y0+3,20.7,22.7,mat.cabinet,0.03); box(3.7,13.9,y0+3,y0+3.2,20.6,22.8,mat.counter);
 rbox(3.8,13.8,y0+5,y0+8,20.7,21.9,mat.cabinet,0.03);
@@ -1035,6 +1084,8 @@ const savedRest = groups.rest; groups.rest = ffFurn;          // build with grou
 groups.rest = savedRest;
 mergeStatic(ffFurn);
 
+bush(28, RL+2.1, 24, 0.8, groups.roof); bush(31, RL+2.1, 24, 0.8, groups.roof);   // terrace planters
+
 // ---------- merge static meshes per material (fewer draw calls) ----------
 function mergeStatic(group){
   const buckets = new Map();
@@ -1169,6 +1220,9 @@ function ramp(x1, y1, x2, y2, z1, z2){      // sloped walking surface from (x1,y
   ramp(STAIR.xl, FL+rise*11, STAIR.xland, FL+rise*11, 35.7, 43.6);   // landing
   ramp(STAIR.xl, FL+rise*11, STAIR.xu, FL2, 35.7, 39.6);             // upper flight (east)
   ramp(15.4, 0.3, 21.2, 0.3, 56.2, 57.3);                // podium step
+  ramp(STAIR.x0, FL2, STAIR.xl, FL2+rise*11, 40.0, 43.6);           // first floor -> roof: lower flight
+  ramp(STAIR.xl, FL2+rise*11, STAIR.xland, FL2+rise*11, 35.7, 43.6);
+  ramp(STAIR.xl, FL2+rise*11, STAIR.xu, TOP+SL, 35.7, 39.6);
 }
 const floorColliders = colliders.concat(slabs, ramps);
 const EYE = 5.4, RADIUS = 0.75, STEP = 1.4;
@@ -1195,6 +1249,7 @@ const ROOMS = [
   ['Double-height entrance', 15.0,21.6,39.8,49.8], ['Podium', 15.0,21.6,49.8,56.2], ['Car porch', 0.4,15.0,44.0,PD], ['Lawn', 21.6,PW,53.8,PD]
 ];
 function roomAt(x, z, feet){
+  if (feet > TOP + SL - 1) return (x > 5 && x < 19.6 && z > 35.3 && z < 44) ? 'Stair tower' : 'Roof terrace';
   if (feet > FL + 6){
     if (x > 0.3 && x < 15 && z > 44.3) return 'Balcony';
     const r = PAINT.find(p => p[0] === 1 && x >= p[2] && x <= p[3] && z >= p[4] && z <= p[5]);
@@ -1284,7 +1339,7 @@ function updateWalk(dt){
   const room = roomAt(walk.x, walk.z, walk.feet);
   roomEl.textContent = room;
   // eye adaptation: brighten slowly when you step indoors, like your eyes would
-  const outside = ['Outside', 'Lawn', 'Podium', 'Car porch', 'Balcony'].includes(room);
+  const outside = ['Outside', 'Lawn', 'Podium', 'Car porch', 'Balcony', 'Roof terrace'].includes(room);
   const target = baseExposure * (outside ? 1 : (evening ? 1.15 : 1.7));
   renderer.toneMappingExposure += (target - renderer.toneMappingExposure) * Math.min(1, dt * 1.5);
 }

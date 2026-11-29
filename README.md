@@ -6,12 +6,13 @@ An interactive, walkable 3D model of a modern two-storey house. It runs in the b
 
 - **Ground floor** follows the architectural floor plan (34'-7½" × 65' plot, 1 unit = 1 ft).
 - **Facade and finishes** are modelled on the built house: beige limestone cladding, a sloped cantilever roof, a double-height walnut entrance with gold LED strips, a black-framed window wall, a glass-railed balcony over the car porch, and patterned pavers.
+- **Roof** follows the tower floor plan: an open terrace with parapet walls and a stair tower (stair hall 14'-2" × 8') with water tanks, plus solar panels. The sloped canopy from the video is kept as a front band.
 - **First floor** has a layout designed to sit over the ground floor: master suite, three more bedrooms with baths, family lounge with dining, a sitting nook and the balcony. No first-floor plan was available, so this part is an illustration, not the architect's design.
 
 ## Features
 
 - **Views:** exterior, ground floor (roof and first floor removed), and a cutaway plan with room labels and dimensions.
-- **Walk inside:** first-person walking with wall and furniture collision, climbable stairs, and the current room's name on screen.
+- **Walk inside:** first-person walking with wall and furniture collision, stairs from the ground floor all the way up to the roof terrace, and the current room's name on screen.
 - **Realistic rendering:**
   - **Lighting:** sky-based lighting and soft shadows.
   - **Materials:** physically based, with textures generated in code (stone, marble, oak, walnut, pavers, grass, fabric).
