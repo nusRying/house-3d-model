@@ -2,6 +2,8 @@
 
 An interactive, walkable 3D model of a modern two-storey house. It runs in the browser, built with [three.js](https://threejs.org/).
 
+**Live demo: <https://nusrying.github.io/house-3d-model/>**
+
 - **Ground floor** follows the architectural floor plan (34'-7½" × 65' plot, 1 unit = 1 ft).
 - **Facade and finishes** are modelled on the built house: beige limestone cladding, a sloped cantilever roof, a double-height walnut entrance with gold LED strips, a black-framed window wall, a glass-railed balcony over the car porch, and patterned pavers.
 - **First floor** is only an outer shell, because no first-floor plan was available.
