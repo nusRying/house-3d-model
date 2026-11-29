@@ -21,6 +21,8 @@ An interactive, walkable 3D model of a modern two-storey house. It runs in the b
 - **Time of day:** a slider from sunrise to night. The sun moves across the sky, and lights and LED strips come on as it gets dark.
 - **In walk mode:** a Rooms menu to jump to any room on any floor, and a mini-map of the floor you're on (press **M** to hide it).
 - **Full screen** button and smooth camera moves between views.
+- **Neighbourhood:** a modern beige villa and a classical white villa next door (as in the video), houses behind and across the street, street trees, a distant tree line, street lights, road markings, a parked car and clouds.
+- **Welcome card** with the controls on first visit (the **?** button shows it again) and a fly-in when the page opens.
 - **Guided tour:** an automatic walk-through from the street to the roof, with room captions.
 - **Measure:** click two points to get the distance in feet and inches.
 - **Screenshot:** saves the current view as a PNG.

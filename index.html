@@ -33,6 +33,15 @@
   #measureHint { position:fixed; left:50%; top:calc(14px + env(safe-area-inset-top)); transform:translateX(-50%); background:rgba(20,22,26,.65); color:#fff;
     font-size:12px; padding:6px 12px; border-radius:14px; z-index:12; display:none; }
   body.measuring #measureHint { display:block; }
+  #welcome { position:fixed; inset:0; display:grid; place-items:center; background:rgba(15,18,22,.35); z-index:30; padding:16px; }
+  #welcome[hidden] { display:none; }
+  #welcome .card { background:#fff; border-radius:16px; max-width:430px; width:100%; padding:22px 22px 18px; box-shadow:0 20px 60px rgba(0,0,0,.35); color:var(--ink); }
+  #welcome h2 { margin:0 0 4px; font-size:20px; } #welcome p { margin:0 0 14px; color:var(--muted); font-size:13px; line-height:1.45; }
+  #welcome ul { margin:0 0 18px; padding-left:18px; font-size:13px; line-height:1.7; }
+  #welcome .acts { display:flex; gap:8px; flex-wrap:wrap; } #welcome .acts button { font-size:14px; padding:10px 14px; }
+  #welcome .primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  #helpBtn { padding:4px 9px; font-size:13px; }
+  .touch .kb, html:not(.touch) .tc { display:none; }
   .mlabel { background:#ffb648; color:#1d1d1d; font:600 12px system-ui; padding:3px 7px; border-radius:6px; white-space:nowrap; pointer-events:none; }
   .tod span { min-width:56px; text-align:right; color:var(--ink); font-variant-numeric:tabular-nums; }
   .touch #help { display:none; }
@@ -60,7 +69,7 @@
 <body>
 <div id="loading">Building house…</div>
 <div id="ui">
-  <div class="head"><h1>House, 3D model</h1><button id="menuToggle" aria-expanded="true">Menu</button></div>
+  <div class="head"><h1>House, 3D model</h1><span><button id="helpBtn" aria-label="Help">?</button> <button id="menuToggle" aria-expanded="true">Menu</button></span></div>
   <p>Ground floor from the plan · facade from the site video · 1 unit = 1 ft</p>
   <div class="rows">
   <div class="row">
@@ -88,6 +97,19 @@
   </div>
 </div>
 <div id="help">Drag to orbit · right-drag to pan · scroll to zoom</div>
+<div id="welcome" hidden><div class="card">
+  <h2>Welcome to the house</h2>
+  <p>A walkable 3D model: the ground floor and roof follow the architect's plans, and the facade and interiors follow the site video.</p>
+  <ul>
+    <li class="kb">Drag to orbit, right-drag to pan, scroll to zoom</li>
+    <li class="tc">One finger to orbit, two fingers to zoom and pan</li>
+    <li><b>Walk inside</b> to explore room by room; <b>Rooms</b> jumps anywhere</li>
+    <li class="kb">While walking: W A S D to move, mouse to look, Shift to run</li>
+    <li class="tc">While walking: left joystick to move, drag to look</li>
+    <li>Use the <b>Time</b> slider to see it from morning to night</li>
+  </ul>
+  <div class="acts"><button class="primary" id="wTour">Take the guided tour</button><button id="wWalk">Walk inside</button><button id="wClose">Look around</button></div>
+</div></div>
 <div id="caption"></div><div id="fade"></div><button id="stoptour">Stop tour</button>
 <div id="measureHint">Click two points to measure · click Measure again to finish</div>
 
@@ -146,14 +168,14 @@ const camViews = {
   plan:     { pos:[PW/2 + 34, 64, PD + 38], target:[PW/2, 0, PD/2] }
 };
 let camAnim = null;
-function setCam(v, instant = false){
+function setCam(v, instant = false, dur = 0.9){
   const to = new THREE.Vector3(...camViews[v].pos), tt = new THREE.Vector3(...camViews[v].target);
   if (instant) { camera.position.copy(to); controls.target.copy(tt); controls.update(); camAnim = null; return; }
-  camAnim = { p0: camera.position.clone(), t0: controls.target.clone(), p1: to, t1: tt, k: 0 };
+  camAnim = { p0: camera.position.clone(), t0: controls.target.clone(), p1: to, t1: tt, k: 0, dur };
 }
 function stepCam(dt){
   if (!camAnim) return;
-  camAnim.k = Math.min(1, camAnim.k + dt / 0.9);
+  camAnim.k = Math.min(1, camAnim.k + dt / camAnim.dur);
   const e = camAnim.k < 0.5 ? 4*camAnim.k**3 : 1 - (-2*camAnim.k + 2)**3 / 2;      // ease in-out
   camera.position.lerpVectors(camAnim.p0, camAnim.p1, e); controls.target.lerpVectors(camAnim.t0, camAnim.t1, e);
   if (camAnim.k >= 1) camAnim = null;
@@ -870,21 +892,101 @@ const grassUniforms = { uTime:{ value:0 } };
   c.position.set(7.6, 0.12, 51.5);
 }
 
-// ---------- neighbouring houses (context) ----------
-function neighbour(x1, x2){
-  box(x1, x2, 0, 21, 6, 50, mat.neighbour);
-  box(x1-0.6, x2+0.6, 21, 23, 5.4, 50.6, mat.neighbourTrim);
-  box(x1+3, x2-3, 23, 27, 10, 40, mat.neighbour);
-  box(x1-0.5, x2+0.5, 27, 28, 9.5, 40.5, mat.neighbourTrim);
-  for (let i=0;i<3;i++){ const x = x1 + 4 + i*((x2-x1-10)/2);
-    box(x, x+3, 3, 9, 50, 50.2, mat.glassExt); box(x, x+3, 13, 19, 50, 50.2, mat.glassExt);
-    box(x-0.3, x+3.3, 2.7, 3, 50, 50.6, mat.neighbourTrim); box(x-0.3, x+3.3, 12.7, 13, 50, 50.6, mat.neighbourTrim); }
-  box(x1-2, x2+2, 0, 5.5, PD-0.75, PD, mat.neighbourTrim);
+// ---------- neighbourhood (as seen around the plot in the site video) ----------
+mat.white2 = S(0xf4f2ee, tx('plaster', 0.5)); mat.cornice = S(0xe9e5de, tx('plaster', 0.4));
+mat.beige2 = S(0xe2d6c3, tx('stone', 0.6)); mat.greyPanel = P(0x55524f, { roughness:0.45 });
+mat.roofTile = S(0x8d8a86, tx('concrete', 0.8)); mat.dash = S(0xf2f2ee, { roughness:0.7 });
+function winBox(x1, x2, y1, y2, z, dir, frameMat = mat.frame){            // window set into a facade facing +z (dir 1) or -z (dir -1)
+  const zz = z + dir*0.02;
+  box(x1, x2, y1, y2, Math.min(zz, zz + dir*0.06), Math.max(zz, zz + dir*0.06), mat.glassExt);
+  box(x1-0.12, x2+0.12, y1-0.12, y1, Math.min(z, z + dir*0.25), Math.max(z, z + dir*0.25), frameMat);
+  box(x1-0.12, x2+0.12, y2, y2+0.12, Math.min(z, z + dir*0.25), Math.max(z, z + dir*0.25), frameMat);
+  box(x1-0.12, x1, y1, y2, Math.min(z, z + dir*0.25), Math.max(z, z + dir*0.25), frameMat); box(x2, x2+0.12, y1, y2, Math.min(z, z + dir*0.25), Math.max(z, z + dir*0.25), frameMat);
+  box((x1+x2)/2 - 0.05, (x1+x2)/2 + 0.05, y1, y2, Math.min(z, z + dir*0.22), Math.max(z, z + dir*0.22), frameMat);
 }
-neighbour(-36, -4); neighbour(38.6, 70);
-// street light
-box(41.5, 41.9, 0.06, 18, PD+9.5, PD+9.9, mat.gate); box(41.6, 41.8, 17.6, 17.8, PD+9.6, PD+14, mat.gate);
-rbox(41.2, 42.2, 17.1, 17.6, PD+13, PD+14.6, mat.led, 0.15);
+// left: modern beige villa with a dark panel volume and glass balcony
+function modernNeighbour(x1, x2){
+  box(x1, x2, 0, 21, 8, 50, mat.beige2);
+  box(x1+1, x1+12, 0.2, 21.5, 49.6, 52.5, mat.greyPanel);
+  box(x1-0.8, x2+0.8, 21, 22.6, 7.2, 50.8, mat.cornice);
+  box(x1+4, x2-4, 22.6, 30, 12, 38, mat.beige2); box(x1+3.4, x2-3.4, 30, 31, 11.4, 38.6, mat.cornice);
+  for (let i=0;i<2;i++){ const x = x1 + 15 + i*7; winBox(x, x+5, 2.5, 9.5, 50, 1); winBox(x, x+5, 12.5, 19, 50, 1); }
+  winBox(x1+3, x1+10, 12.5, 19, 52.5, 1);
+  box(x1+13, x2-1, 11, 11.3, 50, 54, mat.slab); box(x1+13, x2-1, 11.3, 14.6, 53.9, 54, mat.glass);
+  box(x1-2, x2+2, 0, 5.5, PD-0.75, PD, mat.beige2);
+  box(x1+2, x1+15, 0.15, 6.2, PD-0.55, PD-0.3, mat.gate);
+  floor(x1, x2, 52.5, PD-0.75, mat.paver, 0.08); floor(x1+17, x2-1, 56, PD-1.5, mat.grass, 0.1);
+  topiary(x2-5, 60, 0.9);
+}
+// right: classical white villa (cornices, columned porch, balustrade), like the neighbour in the video
+function classicNeighbour(x1, x2){
+  box(x1, x2, 0, 11, 9, 48, mat.white2); box(x1, x2, 11.6, 21, 9, 48, mat.white2);
+  for (const y of [11, 21]) { box(x1-0.6, x2+0.6, y, y+0.6, 8.4, 48.6, mat.cornice); box(x1-0.3, x2+0.3, y+0.6, y+1.0, 8.7, 48.3, mat.cornice); }
+  box(x1-0.2, x2+0.2, 0, 1.2, 8.8, 48.2, mat.cornice);
+  const mid = (x1+x2)/2;
+  box(mid-6, mid+6, 0.2, 1.4, 48, 54, mat.cornice); box(mid-6.4, mid+6.4, 10, 11.2, 47.6, 54.4, mat.cornice);       // porch + its roof
+  for (const dx of [-5, -1.8, 1.8, 5]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.5, 8.6, 20), mat.white2); c.position.set(mid+dx, 5.7, 53.4); c.castShadow = true; groups.rest.add(c); }
+  for (let i=0;i<14;i++){ const b = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 1.6, 10), mat.cornice); b.position.set(mid-6 + i*0.92, 12.2, 54.1); groups.rest.add(b); }
+  box(mid-6.4, mid+6.4, 13.0, 13.3, 53.8, 54.4, mat.cornice);
+  for (const x of [x1+3, x1+8, x2-12, x2-7]) { winBox(x, x+3.2, 2.8, 9.2, 48, 1, mat.white2); winBox(x, x+3.2, 13.5, 19.5, 48, 1, mat.white2);
+    box(x-0.5, x+3.7, 9.2, 9.8, 48, 48.5, mat.cornice); box(x-0.5, x+3.7, 19.5, 20.1, 48, 48.5, mat.cornice); }
+  winBox(mid-2.2, mid+2.2, 1.4, 9.2, 48, 1, mat.gold);
+  for (let i=0;i<30;i++){ const b = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.19, 1.8, 10), mat.cornice); b.position.set(x1 + 0.6 + i*(x2-x1-1.2)/29, 23.0, 48.4); groups.rest.add(b); }
+  box(x1-0.3, x2+0.3, 23.9, 24.2, 48.1, 48.7, mat.cornice);
+  box(x1-2, x2+2, 0, 2.2, PD-0.75, PD, mat.white2);
+  for (let x = x1; x < x2; x += 0.5) box(x, x+0.08, 2.2, 5.4, PD-0.45, PD-0.37, mat.gate);
+  for (const x of [x1-2, x1+12, x1+18, x2]) box(x, x+1.6, 0, 6.2, PD-1.1, PD+0.1, mat.white2);
+  floor(x1, x2, 48, PD-0.75, mat.paver, 0.08); floor(x1+1, x1+11, 55, PD-1.5, mat.grass, 0.1); floor(x2-14, x2-1, 55, PD-1.5, mat.grass, 0.1);
+}
+modernNeighbour(-36, -4); classicNeighbour(38.6, 70);
+// houses behind (backs toward this plot) and across the street (facing it)
+const backRow = [[-40, -6, 22, mat.white2], [-2, 36, 24, mat.beige2], [40, 74, 20, mat.white2]];
+backRow.forEach(([x1, x2, h, m]) => { box(x1, x2, 0, h, -48, -12, m); box(x1-0.6, x2+0.6, h, h+1.2, -48.6, -11.4, mat.cornice);
+  for (let x = x1 + 3; x < x2 - 4; x += 7) { winBox(x, x+3.5, 3, 9, -12, 1); winBox(x, x+3.5, 13, 19, -12, 1); } });
+box(-40, 74, 0, 6, -6.4, -5.6, mat.beige2);
+const acrossZ = PD + 72;
+[[-48, -14, 22, mat.white2], [-10, 26, 23, mat.beige2], [30, 64, 21, mat.white2], [68, 100, 22, mat.beige2]].forEach(([x1, x2, h, m], i) => {
+  box(x1, x2, 0, h, acrossZ, acrossZ + 36, m); box(x1-0.6, x2+0.6, h, h+1.2, acrossZ - 0.6, acrossZ + 36.6, mat.cornice);
+  for (let x = x1 + 3; x < x2 - 4; x += 7) { winBox(x, x+3.5, 3, 9, acrossZ, -1); winBox(x, x+3.5, 13, 19, acrossZ, -1); }
+  box(x1-1, x2+1, 0, 5.5, acrossZ - 14, acrossZ - 13.3, i % 2 ? mat.beige2 : mat.white2);
+});
+// street: centre line, far pavement and verge, street lights, trees
+for (let x = -150; x < 190; x += 10) box(x, x+5, 0.03, 0.05, PD+22.85, PD+23.15, mat.dash);
+floor(-160, PW+160, PD+37, PD+42, mat.paver, 0.26); floor(-160, PW+160, PD+42, acrossZ - 14, mat.grass, 0.1);
+function streetLight(x, z, dir){
+  box(x-0.2, x+0.2, 0.06, 18, z-0.2, z+0.2, mat.gate); box(x-0.1, x+0.1, 17.6, 17.8, Math.min(z, z + dir*4.5), Math.max(z, z + dir*4.5), mat.gate);
+  rbox(x-0.5, x+0.5, 17.1, 17.6, Math.min(z + dir*3.5, z + dir*5), Math.max(z + dir*3.5, z + dir*5), mat.led, 0.15);
+}
+streetLight(41.7, PD+9.7, 1); streetLight(-22, PD+9.7, 1); streetLight(12, PD+38.5, -1); streetLight(80, PD+38.5, -1);
+function roundTree(x, z, s = 1){
+  const t = new THREE.Mesh(new THREE.CylinderGeometry(0.3*s, 0.45*s, 7*s, 10), mat.trunk); t.position.set(x, 3.5*s, z); t.castShadow = true; groups.rest.add(t);
+  [[0, 9, 0, 3.2], [2, 8, 1, 2.4], [-2, 8.3, -0.8, 2.5], [0.8, 10.5, -1.4, 2.2], [-1, 10.8, 1.5, 2.0], [0, 12, 0, 1.8]].forEach(([dx, y, dz, r]) => bush(x + dx*s, y*s, z + dz*s, r*s));
+}
+[[-14, PD+5], [-48, PD+5], [55, PD+5], [-34, PD+54], [8, PD+54], [46, PD+54], [88, PD+54]].forEach(([x, z], i) => roundTree(x, z, 0.85 + (i % 3) * 0.12));
+// a distant tree line all round, so the horizon isn't bare
+{ const low = new THREE.IcosahedronGeometry(1, 1), n = isTouch ? 24 : 46;          // low-detail far trees
+  for (let i=0;i<n;i++){ const a = i / n * Math.PI * 2, r = 175 + (i * 37 % 40), s = 1.4 + (i * 13 % 7) * 0.12;
+    const x = PW/2 + Math.cos(a) * r * 1.15, z = PD/2 + Math.sin(a) * r;
+    const t = new THREE.Mesh(new THREE.CylinderGeometry(0.4*s, 0.6*s, 7*s, 6), mat.trunk); t.position.set(x, 3.5*s, z); groups.rest.add(t);
+    [[0, 9, 0, 3.4], [1.8, 8, 1, 2.6], [-1.8, 8.4, -0.8, 2.6], [0, 11.2, 0, 2.4]].forEach(([dx, y, dz, rr]) => {
+      const b = new THREE.Mesh(low, mat.leaf); b.position.set(x + dx*s, y*s, z + dz*s); b.scale.setScalar(rr*s); groups.rest.add(b); }); } }
+// a car parked across the street
+{ const c = new THREE.Group(); groups.rest.add(c);
+  const paint = P(0xe8e8ea, { metalness:0.6, roughness:0.3, clearcoat:1, clearcoatRoughness:0.04 });
+  rbox(-2.9, 2.9, 0.9, 2.7, -7.2, 7.2, paint, 0.55, c); rbox(-2.5, 2.5, 2.5, 4.2, -3.0, 3.2, paint, 0.65, c);
+  rbox(-2.45, 2.45, 2.85, 4.0, -3.1, -1.7, mat.glassExt, 0.3, c); rbox(-2.45, 2.45, 2.85, 4.0, 1.8, 3.3, mat.glassExt, 0.3, c); rbox(-2.55, 2.55, 2.9, 3.9, -1.5, 1.6, mat.glassExt, 0.2, c);
+  for (const [x, z] of [[-2.85, -4.8], [2.85, -4.8], [-2.85, 4.8], [2.85, 4.8]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 0.8, 28), mat.tyre); w.rotation.z = Math.PI/2; w.position.set(x, 1.05, z); w.castShadow = true; c.add(w);
+    const r = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 0.84, 20), mat.rim); r.rotation.z = Math.PI/2; r.position.set(x, 1.05, z); c.add(r); }
+  c.position.set(52, 0.03, PD + 31.5); c.rotation.y = Math.PI/2;
+}
+// clouds: soft sprites high in the sky (fade at night)
+const cloudTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  for (let i=0;i<26;i++){ const x = 50 + Math.random()*156, y = 100 + Math.random()*60, r = 22 + Math.random()*44;
+    const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+const cloudMat = new THREE.SpriteMaterial({ map:cloudTex, transparent:true, depthWrite:false, fog:false, opacity:0.9 });
+for (let i=0;i<14;i++){ const sp = new THREE.Sprite(cloudMat); const a = i * 2.4, r = 320 + (i * 53 % 160);
+  sp.position.set(PW/2 + Math.cos(a) * r, 150 + (i * 29 % 70), PD/2 + Math.sin(a) * r); sp.scale.set(170 + (i * 31 % 90), 70, 1); scene.add(sp); }
 
 // ---------- interiors (finishes from the video) ----------
 const y0 = FL + 0.02;
@@ -1438,6 +1540,7 @@ function applyLighting(){
   baseExposure = lerp(0.6, 0.8, dusk); if (!walkingNow) renderer.toneMappingExposure = baseExposure;
   const glow = 1 - Math.abs(dusk - 0.45) / 0.45;                   // warm haze around sunset
   scene.fog.color.copy(FOG_DAY).lerp(FOG_NIGHT, smooth(dusk, 0.4, 1)).lerp(FOG_DUSK, Math.max(0, glow) * 0.5);
+  cloudMat.opacity = lerp(0.9, 0.12, dusk); cloudMat.color.setRGB(1, lerp(1, 0.78, Math.max(0, glow)), lerp(1, 0.62, Math.max(0, glow)));
   updateLamps();
 }
 function fmtTime(h){ const m = Math.round((h % 1) * 60 / 5) * 5, hh = Math.floor(h) + (m === 60 ? 1 : 0), mm = m === 60 ? 0 : m;
@@ -1872,6 +1975,19 @@ renderer.setAnimationLoop(() => {
   if (shotPending) takeShot();
 });
 document.getElementById('loading').remove();
+// intro: glide in from high above the street
+camera.position.set(PW/2 + 70, 95, PD + 140); controls.target.set(PW/2, 6, PD/2); controls.update();
+setCam('exterior', false, 3.2);
+// welcome card on the first visit (and from the ? button)
+const welcome = document.getElementById('welcome');
+const seen = (() => { try { return localStorage.getItem('house3d-welcome') === '1'; } catch { return false; } })();
+const closeWelcome = () => { welcome.hidden = true; try { localStorage.setItem('house3d-welcome', '1'); } catch {} };
+if (!seen) setTimeout(() => { welcome.hidden = false; }, 1800);
+document.getElementById('helpBtn').onclick = () => { welcome.hidden = false; };
+document.getElementById('wClose').onclick = closeWelcome;
+document.getElementById('wWalk').onclick = () => { closeWelcome(); enterWalk(); };
+document.getElementById('wTour').onclick = () => { closeWelcome(); startTour(); };
+welcome.addEventListener('pointerdown', (e) => { if (e.target === welcome) closeWelcome(); });
 </script>
 </body>
 </html>
