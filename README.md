@@ -1,0 +1,38 @@
+# House 3D Model
+
+An interactive, walkable 3D model of a modern two-storey house. It runs in the browser, built with [three.js](https://threejs.org/).
+
+- **Ground floor** follows the architectural floor plan (34'-7½" × 65' plot, 1 unit = 1 ft).
+- **Facade and finishes** are modelled on the built house: beige limestone cladding, a sloped cantilever roof, a double-height walnut entrance with gold LED strips, a black-framed window wall, a glass-railed balcony over the car porch, and patterned pavers.
+- **First floor** is only an outer shell, because no first-floor plan was available.
+
+## Features
+
+- **Views:** exterior, ground floor (roof and first floor removed), and a cutaway plan with room labels and dimensions.
+- **Walk inside:** first-person walking with wall and furniture collision, climbable stairs, and the current room's name on screen.
+- **Realistic rendering:**
+  - **Lighting:** sky-based lighting and soft shadows.
+  - **Materials:** physically based, with textures generated in code (stone, marble, oak, walnut, pavers, grass, fabric).
+  - **Effects:** ambient occlusion, bloom, and a soft vignette with film grain.
+- **Moving details:** swaying grass blades and spinning ceiling fans.
+- **Evening mode:** a dusk sky with warm interior lights and glowing LED strips.
+- **Interiors:** LED-cove ceilings, chandeliers, a mosaic TV wall, a marble kitchen island, plants, curtains and mirrors.
+
+## Run it
+
+The page loads three.js from a CDN as ES modules, so serve it over HTTP instead of opening the file directly:
+
+```bash
+python -m http.server 8765
+```
+
+Then open <http://localhost:8765>.
+
+## Controls
+
+| Mode | Controls |
+| --- | --- |
+| Orbit views | Drag to orbit, right-drag to pan, scroll to zoom |
+| Walk inside | Click to look around, **W A S D** or arrows to move, **Shift** to run, **Esc** to free the mouse, then **Esc** or *Exit walk* to leave |
+
+If it runs slowly on integrated graphics, turn off **Effects**.
