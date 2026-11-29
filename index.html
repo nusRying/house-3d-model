@@ -23,6 +23,9 @@
   #ui { top:calc(12px + env(safe-area-inset-top)); left:calc(12px + env(safe-area-inset-left)); }
   #ui .head { display:flex; align-items:center; justify-content:space-between; gap:10px; }
   #menuToggle { display:none; padding:4px 10px; font-size:13px; }
+  .tod { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--muted); width:100%; }
+  .tod input { flex:1; min-width:120px; accent-color:var(--accent); }
+  .tod span { min-width:56px; text-align:right; color:var(--ink); font-variant-numeric:tabular-nums; }
   .touch #help { display:none; }
   /* phones */
   @media (max-width: 640px), (max-height: 500px) {
@@ -57,13 +60,16 @@
     <button data-view="cut">Cutaway plan</button>
   </div>
   <div class="row">
-    <button id="evening">Evening</button>
     <button id="labels" class="on">Labels</button>
     <button id="fx" class="on">Effects</button>
     <button id="reset">Reset camera</button>
   </div>
   <div class="row">
+    <label class="tod">Time <input id="tod" type="range" min="5.5" max="21" step="0.05" value="17.25" aria-label="Time of day"><span id="todv">5:15 pm</span></label>
+  </div>
+  <div class="row">
     <button id="walk" class="walk">Walk inside</button>
+    <button id="fullscreen">Full screen</button>
   </div>
   </div>
 </div>
@@ -122,8 +128,20 @@ const camViews = {
   exterior: { pos:[PW/2 - 26, 9, PD + 50], target:[PW/2 + 1, 11, PD/2 + 16] },
   plan:     { pos:[PW/2 + 34, 64, PD + 38], target:[PW/2, 0, PD/2] }
 };
-function setCam(v){ camera.position.set(...camViews[v].pos); controls.target.set(...camViews[v].target); controls.update(); }
-setCam('exterior');
+let camAnim = null;
+function setCam(v, instant = false){
+  const to = new THREE.Vector3(...camViews[v].pos), tt = new THREE.Vector3(...camViews[v].target);
+  if (instant) { camera.position.copy(to); controls.target.copy(tt); controls.update(); camAnim = null; return; }
+  camAnim = { p0: camera.position.clone(), t0: controls.target.clone(), p1: to, t1: tt, k: 0 };
+}
+function stepCam(dt){
+  if (!camAnim) return;
+  camAnim.k = Math.min(1, camAnim.k + dt / 0.9);
+  const e = camAnim.k < 0.5 ? 4*camAnim.k**3 : 1 - (-2*camAnim.k + 2)**3 / 2;      // ease in-out
+  camera.position.lerpVectors(camAnim.p0, camAnim.p1, e); controls.target.lerpVectors(camAnim.t0, camAnim.t1, e);
+  if (camAnim.k >= 1) camAnim = null;
+}
+setCam('exterior', true);
 
 // ---------- sky + image-based lighting ----------
 const sky = new Sky(); sky.scale.setScalar(1500); scene.add(sky);
@@ -1270,8 +1288,8 @@ function placeLamps(){
   lampSpots.slice().sort((a,b) => d(a) - d(b)).slice(0, lamps.length).forEach((p,i) => lamps[i].position.set(...p));
 }
 function updateLamps(){
-  lampsOn = evening || walkingNow;
-  lamps.forEach(l => { l.visible = lampsOn; l.intensity = evening ? 40 : 18; });
+  lampsOn = dusk > 0.25 || walkingNow;
+  lamps.forEach(l => { l.visible = lampsOn; l.intensity = lerp(18, 40, dusk); });
   if (lampsOn) placeLamps();
 }
 
@@ -1305,23 +1323,28 @@ composer.addPass(film);
 let fxOn = !isTouch;                                        // ambient occlusion off by default on phones
 
 // ---------- lighting moods ----------
-let evening = false;
+// sun path: rises in the east (+x) around 6:15, highest around 1 pm over the street side, sets in the west around 7:40 pm
+let evening = false, tod = 17.25, dusk = 0;
+const lerp = THREE.MathUtils.lerp, smooth = THREE.MathUtils.smoothstep;
+const FOG_DAY = new THREE.Color(0xc9d6e0), FOG_DUSK = new THREE.Color(0xd9a27a), FOG_NIGHT = new THREE.Color(0x1c2230);
+const SUN_WHITE = new THREE.Color(0xfff1dc), SUN_WARM = new THREE.Color(0xffa25a);
 function applyLighting(){
-  if (evening){
-    setSky(-1.5, 300, 8, 3);
-    hemi.intensity = 0.06; sun.intensity = 0.0;
-    mat.led.emissiveIntensity = 6; mat.glassExt.emissiveIntensity = 0.5; mat.cove.emissiveIntensity = 0.55;
-    bloom.strength = 0.8; bloom.threshold = 1.3;
-    baseExposure = renderer.toneMappingExposure = 0.8; scene.fog.color.set(0x1c2230);
-  } else {
-    setSky(26, 292, 3, 1.2);
-    hemi.intensity = 0.2; sun.intensity = 4.5;
-    mat.led.emissiveIntensity = 1.2; mat.glassExt.emissiveIntensity = 0; mat.cove.emissiveIntensity = 0.16;
-    bloom.strength = 0.3; bloom.threshold = 2.6;
-    baseExposure = renderer.toneMappingExposure = 0.6; scene.fog.color.set(0xc9d6e0);
-  }
+  const elev = 62 * Math.sin(Math.PI * (tod - 6.3) / 13.4), azi = 90 - (tod - 6) * 15;
+  dusk = THREE.MathUtils.clamp((10 - elev) / 14, 0, 1);            // 0 in daylight, 1 at night
+  evening = dusk > 0.5;
+  setSky(elev, azi, lerp(3, 8, dusk), lerp(1.2, 3, dusk));
+  sun.intensity = 4.5 * smooth(elev, -2, 15);
+  sun.color.copy(SUN_WHITE).lerp(SUN_WARM, 1 - smooth(elev, 2, 25));
+  hemi.intensity = lerp(0.2, 0.05, dusk);
+  mat.led.emissiveIntensity = lerp(1.2, 6, dusk); mat.glassExt.emissiveIntensity = 0.5 * dusk; mat.cove.emissiveIntensity = lerp(0.16, 0.55, dusk);
+  bloom.strength = lerp(0.3, 0.8, dusk); bloom.threshold = lerp(2.6, 1.3, dusk);
+  baseExposure = lerp(0.6, 0.8, dusk); if (!walkingNow) renderer.toneMappingExposure = baseExposure;
+  const glow = 1 - Math.abs(dusk - 0.45) / 0.45;                   // warm haze around sunset
+  scene.fog.color.copy(FOG_DAY).lerp(FOG_NIGHT, smooth(dusk, 0.4, 1)).lerp(FOG_DUSK, Math.max(0, glow) * 0.5);
   updateLamps();
 }
+function fmtTime(h){ const m = Math.round((h % 1) * 60 / 5) * 5, hh = Math.floor(h) + (m === 60 ? 1 : 0), mm = m === 60 ? 0 : m;
+  return `${((hh + 11) % 12) + 1}:${String(mm).padStart(2, '0')} ${hh < 12 ? 'am' : 'pm'}`; }
 
 // ---------- labels ----------
 function label(name, dims, x, z){
@@ -1422,18 +1445,20 @@ function roomAt(x, z, feet){
 }
 const hud = document.createElement('div'); hud.id = 'walkhud';
 hud.innerHTML = `<div id="room"></div><div id="cross"></div>
-  <div id="keys">Click to look around · <b>W A S D</b> / arrows to move · <b>Shift</b> run · <b>Esc</b> frees the mouse · <button id="exitwalk">Exit walk</button></div>
+  <div id="keys">Click to look around · <b>W A S D</b> / arrows to move · <b>Shift</b> run · <b>Esc</b> frees the mouse · <b>M</b> map · <button id="roomsbtn">Rooms</button><button id="exitwalk">Exit walk</button></div>
+  <canvas id="minimap" width="220" height="400"></canvas>
+  <div id="roomsPanel" hidden></div>
   <div id="touchui">
     <div id="joy"><div id="knob"></div></div>
     <div id="lookhint">Drag anywhere to look</div>
-    <div id="tbtns"><button id="runbtn">Run</button><button id="exitwalk2">Exit</button></div>
+    <div id="tbtns"><button id="roomsbtn2">Rooms</button><button id="runbtn">Run</button><button id="exitwalk2">Exit</button></div>
   </div>`;
 document.body.appendChild(hud);
 const style = document.createElement('style');
 style.textContent = `#walkhud{display:none} body.walking #walkhud{display:block} body.walking #ui, body.walking #help{display:none}
   #room{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:rgba(20,22,26,.6);color:#fff;padding:6px 14px;border-radius:20px;font-size:13px;letter-spacing:.3px}
   #cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 0 0 1px rgba(0,0,0,.3)}
-  #keys{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:rgba(20,22,26,.6);color:#eee;padding:8px 14px;border-radius:8px;font-size:12px;white-space:nowrap}
+  #keys{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:rgba(20,22,26,.6);color:#eee;padding:8px 14px;border-radius:8px;font-size:12px;width:max-content;max-width:calc(100vw - 32px);text-align:center;line-height:1.9}
   #keys button{margin-left:8px;padding:3px 8px}
   #touchui{display:none}
   .touch #keys{display:none} .touch #touchui{display:block}
@@ -1443,10 +1468,66 @@ style.textContent = `#walkhud{display:none} body.walking #walkhud{display:block}
   #tbtns{position:fixed;right:calc(18px + env(safe-area-inset-right));bottom:calc(30px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;z-index:12}
   #tbtns button{width:72px;height:52px;border-radius:26px;font-size:14px;background:rgba(255,255,255,.88);border:0;box-shadow:0 2px 8px rgba(0,0,0,.25)}
   #tbtns button.on{background:var(--accent);color:#fff}
+  #minimap{position:fixed;left:calc(14px + env(safe-area-inset-left));top:calc(14px + env(safe-area-inset-top));width:110px;height:200px;
+    background:rgba(20,22,26,.55);border-radius:10px;z-index:11;pointer-events:none}
+  #minimap.off{display:none}
+  .touch #minimap{width:78px;height:142px}
+  #roomsPanel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,calc(100vw - 32px));max-height:calc(100vh - 140px);overflow:auto;
+    background:rgba(255,255,255,.96);border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.35);padding:14px 16px;z-index:20;color:var(--ink)}
+  #roomsPanel h3{margin:10px 0 6px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  #roomsPanel h3:first-child{margin-top:0}
+  #roomsPanel .grid{display:flex;flex-wrap:wrap;gap:6px}
+  #roomsPanel button{font-size:13px;padding:8px 11px}
+  #roomsPanel .close{float:right;margin:-4px -4px 0 0}
   #lookhint{position:fixed;right:calc(18px + env(safe-area-inset-right));top:calc(56px + env(safe-area-inset-top));background:rgba(20,22,26,.5);color:#fff;font-size:12px;padding:5px 10px;border-radius:14px;transition:opacity 1s}
   #room{top:calc(14px + env(safe-area-inset-top))}`;
 document.head.appendChild(style);
 const roomEl = hud.querySelector('#room');
+// ---- jump to a room: [name, x, z, approximate floor height, facing] (facing 0 = toward the back of the house) ----
+const SPOTS = {
+  'Ground floor': [['Front gate',18.3,62.5,0.1,0],['Entrance hall',18.3,47.5,0.5,0],['Lounge',30.5,33.6,0.5,0.6],['Drawing room',26.5,52.3,0.5,-0.25],
+    ['Kitchen',13.2,34.2,0.5,0.8],['Bedroom 1',14.6,13.0,0.5,1.57],['Bedroom 2',24.2,17.6,0.5,-0.78],['Car porch',12.5,56,0.1,0.3],['Lawn',25.5,63.5,0.1,0.35]],
+  'First floor': [['Family lounge',19.0,34.5,FL2,-0.35],['Master bedroom',24.3,43.0,FL2,-2.0],['Bedroom 3',13.4,16.4,FL2,1.3],
+    ['Bedroom 4',24.2,11.0,FL2,-2.36],['Bedroom 5',9.0,32.6,FL2,0],['Sitting nook',6.9,37.2,FL2,Math.PI],['Balcony',9.0,47.5,FL2,Math.PI]],
+  'Roof': [['Roof terrace',25.0,45.5,TOP+SL,0.25],['Stair tower',17.3,38.0,TOP+SL,Math.PI]]
+};
+const roomsPanel = hud.querySelector('#roomsPanel');
+roomsPanel.innerHTML = '<button class="close" aria-label="Close">Close</button>' + Object.entries(SPOTS).map(([fl, list]) =>
+  `<h3>${fl}</h3><div class="grid">${list.map(r => `<button data-spot="${fl}|${r[0]}">${r[0]}</button>`).join('')}</div>`).join('');
+function openRooms(){ if (document.pointerLockElement) document.exitPointerLock(); roomsPanel.hidden = false; }
+function closeRooms(){ roomsPanel.hidden = true; }
+roomsPanel.addEventListener('pointerdown', (e) => e.stopPropagation());
+roomsPanel.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.classList.contains('close')) return closeRooms();
+  const [fl, name] = b.dataset.spot.split('|'), r = SPOTS[fl].find(q => q[0] === name);
+  walk.x = r[1]; walk.z = r[2]; walk.feet = floorAt(r[1], r[3] + 0.3, r[2]); walk.eye = walk.feet; walk.vy = 0; walk.yaw = r[4]; walk.pitch = -0.05;
+  closeRooms();
+});
+hud.querySelector('#roomsbtn').addEventListener('click', (e) => { e.stopPropagation(); openRooms(); });
+hud.querySelector('#roomsbtn2').addEventListener('click', (e) => { e.stopPropagation(); openRooms(); });
+// ---- mini-map of the floor you're on ----
+const mm = hud.querySelector('#minimap'), mctx = mm.getContext('2d'); let mmTick = 0;
+const GROUND_OUT = [['Car porch',0.4,15,44,PD,'#8c867c'],['Lawn',21.6,PW,56.2,PD,'#5f8a4a'],['Podium',15,21.6,49.8,56.2,'#bdb6aa']];
+function drawMinimap(){
+  const lvl = walk.feet < FL + 6 ? 0 : walk.feet < TOP + SL - 1 ? 1 : 2;
+  mctx.clearRect(0, 0, mm.width, mm.height);
+  const k = Math.min((mm.width - 8) / PW, (mm.height - 40) / PD);
+  mctx.save(); mctx.translate((mm.width - PW*k) / 2, 4); mctx.scale(k, k);
+  const R = (x1,x2,z1,z2,fill,stroke) => { mctx.fillStyle = fill; mctx.fillRect(x1, z1, x2-x1, z2-z1); if (stroke) { mctx.strokeStyle = stroke; mctx.lineWidth = 0.35; mctx.strokeRect(x1, z1, x2-x1, z2-z1); } };
+  R(0, PW, 0, PD, 'rgba(255,255,255,.08)', 'rgba(255,255,255,.35)');
+  if (lvl === 0) GROUND_OUT.forEach(g => R(g[1], g[2], g[3], g[4], g[5] + '99'));
+  if (lvl === 2) { R(3.3, 33.9, 4.3, 49.6, 'rgba(240,232,220,.35)', 'rgba(255,255,255,.7)'); R(5, 19.6, 35.3, 44, 'rgba(240,232,220,.75)', '#fff'); }
+  else PAINT.filter(q => q[0] === lvl).slice().reverse().forEach(q => R(q[2], q[3], q[4], q[5], 'rgba(240,232,220,.55)', 'rgba(255,255,255,.85)'));
+  // you: dot + view cone
+  const fx = -Math.sin(walk.yaw), fz = -Math.cos(walk.yaw);
+  mctx.fillStyle = 'rgba(255,196,90,.45)'; mctx.beginPath(); mctx.moveTo(walk.x, walk.z);
+  mctx.arc(walk.x, walk.z, 7, Math.atan2(fz, fx) - 0.55, Math.atan2(fz, fx) + 0.55); mctx.closePath(); mctx.fill();
+  mctx.fillStyle = '#ffb648'; mctx.beginPath(); mctx.arc(walk.x, walk.z, 1.1, 0, Math.PI*2); mctx.fill();
+  mctx.restore();
+  mctx.fillStyle = 'rgba(255,255,255,.9)'; mctx.font = '600 20px system-ui'; mctx.fillText(['Ground', 'First', 'Roof'][lvl], 10, mm.height - 12);
+}
+addEventListener('keydown', (e) => { if (walk.on && e.code === 'KeyM') mm.classList.toggle('off'); if (e.code === 'Escape' && !roomsPanel.hidden) closeRooms(); });
 
 function enterWalk(){
   setView('exterior');
@@ -1454,7 +1535,7 @@ function enterWalk(){
   walk.x = 18.3; walk.z = 59.5; walk.yaw = 0; walk.pitch = -0.05; walk.vy = 0;
   walk.feet = floorAt(walk.x, 2, walk.z);
   applyFov();
-  walkingNow = true; updateLamps();
+  walkingNow = true; updateLamps(); closeRooms();
 }
 function exitWalk(){
   walk.on = false; controls.enabled = true; document.body.classList.remove('walking');
@@ -1558,8 +1639,17 @@ function updateWalk(dt){
 }
 const lblBtn = document.getElementById('labels');
 lblBtn.onclick = () => { labelsOn = !labelsOn; lblBtn.classList.toggle('on', labelsOn); refreshLabels(); };
-const eveBtn = document.getElementById('evening');
-eveBtn.onclick = () => { evening = !evening; eveBtn.classList.toggle('on', evening); applyLighting(); };
+const todIn = document.getElementById('tod'), todOut = document.getElementById('todv');
+let todPending = false;
+todIn.addEventListener('input', () => {                           // re-light at most once per frame while dragging
+  tod = +todIn.value; todOut.textContent = fmtTime(tod);
+  if (!todPending) { todPending = true; requestAnimationFrame(() => { todPending = false; applyLighting(); }); }
+});
+todIn.addEventListener('pointerdown', (e) => e.stopPropagation());
+const fsBtn = document.getElementById('fullscreen');
+if (!document.fullscreenEnabled) fsBtn.style.display = 'none';
+fsBtn.onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {});
+document.addEventListener('fullscreenchange', () => { fsBtn.textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen'; });
 const fxBtn = document.getElementById('fx');
 fxBtn.onclick = () => { fxOn = !fxOn; fxBtn.classList.toggle('on', fxOn); gtao.enabled = fxOn && view !== 'cut'; bloom.enabled = fxOn; };
 document.getElementById('reset').onclick = () => setCam(view === 'exterior' ? 'exterior' : 'plan');
@@ -1570,7 +1660,7 @@ const uiEl = document.getElementById('ui'), menuBtn = document.getElementById('m
 const smallScreen = () => matchMedia('(max-width: 640px), (max-height: 500px)').matches;
 if (smallScreen()) { uiEl.classList.add('collapsed'); menuBtn.setAttribute('aria-expanded', 'false'); }
 menuBtn.onclick = () => { const c = uiEl.classList.toggle('collapsed'); menuBtn.setAttribute('aria-expanded', String(!c)); };
-uiEl.querySelectorAll('.rows button').forEach(b => b.addEventListener('click', () => { if (smallScreen() && b.id !== 'labels' && b.id !== 'fx' && b.id !== 'evening') { uiEl.classList.add('collapsed'); menuBtn.setAttribute('aria-expanded', 'false'); } }));
+uiEl.querySelectorAll('.rows button').forEach(b => b.addEventListener('click', () => { if (smallScreen() && b.id !== 'labels' && b.id !== 'fx' && b.id !== 'fullscreen') { uiEl.classList.add('collapsed'); menuBtn.setAttribute('aria-expanded', 'false'); } }));
 
 function applyFov(){
   const base = walk.on ? 70 : 40, a = innerWidth / innerHeight;
@@ -1590,7 +1680,7 @@ renderer.setAnimationLoop(() => {
   film.uniforms.uTime.value = clock.elapsedTime;
   fans.forEach(f => f.rotation.y -= dt * 5);
   if (lampsOn && (++lampTick % 20 === 0)) placeLamps();
-  if (walk.on) updateWalk(dt); else controls.update();
+  if (walk.on) { updateWalk(dt); if (++mmTick % 3 === 0) drawMinimap(); } else { stepCam(dt); controls.update(); }
   composer.render(); labelRenderer.render(scene, camera);
 });
 document.getElementById('loading').remove();

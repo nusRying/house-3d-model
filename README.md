@@ -18,7 +18,9 @@ An interactive, walkable 3D model of a modern two-storey house. It runs in the b
   - **Materials:** physically based, with textures generated in code (stone, marble, oak, walnut, pavers, grass, fabric).
   - **Effects:** ambient occlusion, bloom, and a soft vignette with film grain.
 - **Moving details:** swaying grass blades and spinning ceiling fans.
-- **Evening mode:** a dusk sky with warm interior lights and glowing LED strips.
+- **Time of day:** a slider from sunrise to night. The sun moves across the sky, and lights and LED strips come on as it gets dark.
+- **In walk mode:** a Rooms menu to jump to any room on any floor, and a mini-map of the floor you're on (press **M** to hide it).
+- **Full screen** button and smooth camera moves between views.
 - **Interiors:** every room furnished and painted in its own colour with white skirting boards; doors with frames, handles and light switches; LED-cove ceilings, ceiling fans, AC units, chandeliers, a mosaic TV wall, a marble kitchen island, plants, curtains and mirrors.
 
 ## Run it
